@@ -2,7 +2,7 @@
 
 Зависимости: нет.
 
-- [ ] F01-T01 — Подготовить структуру Go и React/TypeScript/Vite по архитектуре, не меняя модуль и Go 1.26.11.
+- [x] F01-T01 — Подготовить структуру Go и React/TypeScript/Vite по архитектуре, не меняя модуль и Go 1.26.11.
   - Настроить Tailwind и Feature-Sliced Design в web/src.
   - Создать Go composition root и HTTP-раздачу собранных Vite-ресурсов через embed.
   - Критерии: полный локальный build включает web-ресурсы; готовый бинарник показывает стартовый экран без Node.js runtime.
