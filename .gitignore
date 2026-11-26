@@ -3,3 +3,5 @@ web/dist/
 internal/webui/assets/dist/
 .pnpm-store/
 .playwright-mcp/
+/sketchbox
+/sketchbox.exe

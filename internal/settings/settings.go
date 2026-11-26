@@ -1,0 +1,58 @@
+package settings
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"net"
+	"os"
+	"path/filepath"
+	"strconv"
+
+	"go.osspkg.com/unic"
+)
+
+const defaultPort uint16 = 8080
+
+type Settings struct {
+	Port uint16 `unic:"port,default=8080"`
+}
+
+func DefaultConfigPath() (string, error) {
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("resolve user config directory: %w", err)
+	}
+	return filepath.Join(configDir, "sketchbox", "config.unic"), nil
+}
+
+func Load(path string) (Settings, error) {
+	explicitPath := path != ""
+	if !explicitPath {
+		var err error
+		path, err = DefaultConfigPath()
+		if err != nil {
+			return Settings{}, err
+		}
+	}
+
+	configuration := Settings{Port: defaultPort}
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) && !explicitPath {
+		return configuration, nil
+	}
+	if err != nil {
+		return Settings{}, fmt.Errorf("read Sketchbox config %q: %w", path, err)
+	}
+	if err := unic.Unmarshal(data, &configuration); err != nil {
+		return Settings{}, fmt.Errorf("parse Sketchbox config %q: %w", path, err)
+	}
+	if configuration.Port == 0 {
+		return Settings{}, fmt.Errorf("parse Sketchbox config %q: port must be between 1 and 65535", path)
+	}
+	return configuration, nil
+}
+
+func (configuration Settings) HTTPAddress() string {
+	return net.JoinHostPort("127.0.0.1", strconv.FormatUint(uint64(configuration.Port), 10))
+}

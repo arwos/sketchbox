@@ -7,16 +7,17 @@ import (
 	"time"
 
 	"github.com/arwos/sketchbox/internal/deps"
+	"github.com/arwos/sketchbox/internal/settings"
 )
 
-func Run(ctx context.Context) error {
+func Run(ctx context.Context, configuration settings.Settings) error {
 	handler, err := deps.NewHTTPHandler()
 	if err != nil {
 		return err
 	}
 
 	server := &http.Server{
-		Addr:              "127.0.0.1:8080",
+		Addr:              configuration.HTTPAddress(),
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
