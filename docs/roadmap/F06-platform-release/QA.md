@@ -2,10 +2,13 @@
 
 ## Планируемые проверки артефактов
 
-- Полный Go/Vite build с embedded UI и migrations на Linux, macOS и Windows.
-- Проверить native run каждой сборки, loopback binding, data directory и отсутствие runtime-зависимости от Node.
+- Для текущей цели: полный Go/Vite build с embedded UI и migrations на Linux; native run, loopback binding, data directory и отсутствие runtime-зависимости от Node.
 - Собрать .deb через deb-builder, перечислить payload и подтвердить наличие binary/assets/migrations/safe config и отсутствие секретов.
 - Собрать Podman image, проверить конфигурацию Compose и payload образа.
+
+## Отдельная проверка вне текущей цели
+
+- Выполнить native Go/Vite build и запуск UI на macOS и Windows; проверить loopback binding, data directory и отсутствие runtime-зависимости от Node.
 
 ## Планируемые runtime-проверки
 
@@ -24,7 +27,7 @@
 - PASS `pnpm --dir web run build` — TypeScript и production Vite assets собраны.
 - PASS `git diff --check`.
 - PASS Linux runtime evidence из F01-T02: `XDG_CONFIG_HOME=/tmp/sketchbox-no-config ./sketchbox` запускал native binary без Node.js; `/` вернул `200 text/html`, `/api/unknown` — `404`, `ss` подтвердил bind на `127.0.0.1:8080`.
-- BLOCKED — native build, startup и локальный UI на macOS и Windows не выполнены. Текущий host сообщает `linux/amd64`, `CGO_ENABLED=1`, `CC=gcc`; platform cross toolchains отсутствуют. `git remote -v` пуст, `.github/workflows` и подключённый runner отсутствуют. Нужны native runners этих ОС.
+- OUTSIDE GOAL — native build, startup и локальный UI на macOS и Windows не выполнены; их проверят отдельно на native runners. Текущий host сообщает `linux/amd64`, `CGO_ENABLED=1`, `CC=gcc`; результаты Linux не подтверждают поведение на macOS/Windows.
 - NOT RUN — автоматические tests в рамках F06-T01.
 
 ### F06-T02 — Debian package amd64

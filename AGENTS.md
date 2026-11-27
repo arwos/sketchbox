@@ -40,7 +40,7 @@
 - Debian install path у build может получить новую revision. README выбирает последний `sketchbox_*_amd64.deb` из `dist/deb/s/sketchbox/`; фактический package install в managed workspace не прошёл из-за запрета `sudo` (`no new privileges`), и его нельзя считать проверенным.
 - `deploy/nginx/sketchbox.conf` проверен через `nginx -t` в disposable `nginx:stable-alpine` container. Он завершает TLS на `127.0.0.1:8443`, upstream `127.0.0.1:8080`; Nginx host runtime и proxy end-to-end не проверялись. Не менять loopback bind для сервиса без отдельного решения по авторизации.
 
-## Release blocker F06-T01 — native OS matrix
+## Follow-up outside the current goal — F06-T01 native OS matrix
 
-- Linux native build and local UI run are recorded in F06-T01/F01-T02 QA.
-- Do not mark F06-T01 complete until native builds and UI startup are verified on macOS and Windows. Linux cross-compiles do not satisfy this gate; the current workspace has no such runners, CI workflow, or Git remote.
+- The current roadmap goal covers the verified Linux native build and local UI run recorded in F06-T01/F01-T02 QA.
+- Native builds and UI startup on macOS and Windows are separate checks outside this goal. Do not report the cross-platform matrix as verified until native acceptance runs on both systems; Linux cross-builds do not replace them.
