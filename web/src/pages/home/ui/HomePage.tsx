@@ -360,12 +360,14 @@ function CanvasNode({
   const [dropPlacement, setDropPlacement] = useState<DropPlacement | null>(null);
   const definition = getComponentDefinition(node.type);
   const selected = selectedNodeID === node.id;
+  const nodeHeight = dimensionToCSS(node.layout.height, { value: 10, unit: "em" });
   const nodeStyle: CSSProperties = {
     position: parentAutoLayout ? "relative" : "absolute",
     left: parentAutoLayout ? undefined : dimensionToCSS(node.layout.x, { value: 0, unit: "%" }),
     top: parentAutoLayout ? undefined : dimensionToCSS(node.layout.y, { value: 0, unit: "em" }),
     width: dimensionToCSS(node.layout.width, { value: 100, unit: "%" }),
-    height: dimensionToCSS(node.layout.height, { value: 10, unit: "em" }),
+    height: node.layout.autoLayout ? "auto" : nodeHeight,
+    minHeight: node.layout.autoLayout ? nodeHeight : undefined,
     flexShrink: 0,
   };
   const childLayoutStyle: CSSProperties = node.layout.autoLayout

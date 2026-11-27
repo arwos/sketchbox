@@ -243,8 +243,8 @@ export function PageInspector({
             <DimensionEditor label="Ширина" value={width} min={0.1} onCommit={(next) => onUpdateLayout(node.id, { width: next })} />
           </label>
           <label className="space-y-1 text-xs text-neutral-600">
-            <span className="block">Высота</span>
-            <DimensionEditor label="Высота" value={height} min={0.1} onCommit={(next) => onUpdateLayout(node.id, { height: next })} />
+            <span className="block">{layout.autoLayout ? "Мин. высота" : "Высота"}</span>
+            <DimensionEditor label={layout.autoLayout ? "Минимальная высота" : "Высота"} value={height} min={0.1} onCommit={(next) => onUpdateLayout(node.id, { height: next })} />
           </label>
         </div>
         {parentAutoLayout ? (
@@ -321,7 +321,10 @@ export function PageInspector({
             </div>
           </div>
         ) : null}
-        <p className="text-[11px] leading-4 text-neutral-500">При смене единицы сохраняется числовое значение. vw/vh считаются от холста.</p>
+        <p className="text-[11px] leading-4 text-neutral-500">
+          {layout.autoLayout ? "В Auto Layout контейнер растёт по содержимому; высота задаёт минимум. " : ""}
+          При смене единицы сохраняется числовое значение. vw/vh считаются от холста.
+        </p>
       </section>
       {definition?.properties.length ? (
         <section aria-labelledby="inspector-properties-title" className="space-y-2">

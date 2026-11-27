@@ -44,6 +44,7 @@
 - PASS — code review отрисовки: свойства preview влияют на WireframePreview; свободное позиционирование применяет x/y и размеры; Auto Layout управляет flex direction, gap, padding и alignment; vw/vh привязаны к размеру холста.
 - NOT RUN — браузерная проверка редактирования полей, отображения разных режимов и подтверждения сброса координат.
 - NOT RUN — автоматизированные тесты; в этой задаче они не добавлялись и не запускались.
+- Runtime-отчёт на странице `/pages/9d4c77ad-735d-4112-ad7f-ac23280dbe65` показал Card с Auto Layout column и высотой `10em`, в который вложен Empty высотой `10em`; фиксированная высота родителя позволяла дочернему блоку выходить за рамку. В Auto Layout высота теперь задаёт минимум, а инспектор объясняет это поведение.
 
 ### F04-T04 — пресеты размера холста
 
@@ -58,4 +59,14 @@
 - PASS `pnpm --dir web run build` — TypeScript и production Vite build; создан asset `index-PZlnCjJB.js`.
 - PASS `GOCACHE=/tmp/sketchbox-canvas-gocache go build -o /tmp/sketchbox-canvas-build ./cmd/sketchbox` — backend собран со свежими embedded assets; команда завершилась кодом 0 с предупреждением о read-only GVM stat cache.
 - PASS `git diff --check`.
-- NOT RUN — браузерная проверка расширенного холста и фактического отсутствия горизонтальной прокрутки.
+- Позднейший browser follow-up для широкого Desktop viewport описан в разделе runtime review ниже.
+
+## Runtime review after user report
+
+- Из открытого пользователем URL `/pages/9d4c77ad-735d-4112-ad7f-ac23280dbe65` прочитан документ с корневым Card (`autoLayout=true`, `column`, заданная высота `10em`) и вложенным Empty (`10em`). До исправления DOM показывал переполнение: родитель заканчивался на y=462, ребёнок — на y=578.
+- PASS frontend build `pnpm --dir web run build` и `pnpm --dir web run lint`; TypeScript и Oxlint прошли, новый embedded entry — `index-BeBVgIgv.js`.
+- PASS backend build `GOCACHE=/tmp/sketchbox-autolayout-gocache go build -o /tmp/sketchbox-autolayout-build ./cmd/sketchbox`; exit code 0 с предупреждением о недоступной записи stat cache в read-only GVM cache.
+- PASS после перезагрузки страницы с новым asset при viewport 2212×1094: центральная рамка занимает 1604 px; Desktop viewport шириной 1440 px помещается в stage шириной 1536 px без горизонтального overflow. Card вырос до 674 px, вложенный Empty имеет высоту 397 px и остаётся внутри Card (y=553…950 при нижней границе Card y=976).
+- PASS browser console после перезагрузки — 0 errors и 0 warnings.
+- OBSERVED — вертикальная прокрутка остаётся: viewport высотой 900 px выше доступной видимой области stage 742 px.
+- NOT RUN — проверки Tablet/Mobile и автоматизированные тесты.
