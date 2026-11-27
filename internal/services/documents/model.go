@@ -145,6 +145,7 @@ func getValidator() (*validate.Validator, error) {
 			validate.Rule{Name: "timestamp-order", Handle: validate.HandlerFunc(validateTimestampOrder)},
 			validate.Rule{Name: "revision-update", Handle: validate.HandlerFunc(validateRevisionUpdate)},
 			validate.Rule{Name: "document-size", Handle: validate.HandlerFunc(validateDocumentSize)},
+			validate.Rule{Name: "search-query-size", Handle: validate.HandlerFunc(validateSearchQuerySize)},
 			validate.Rule{Name: "node", Handle: validate.HandlerFunc(func(ctx context.Context, value any, opts ...any) error {
 				input, ok := value.(nodeValidation)
 				if !ok {

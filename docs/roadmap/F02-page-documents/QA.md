@@ -29,6 +29,16 @@
 - NOT RUN — native runtime проверки на macOS и Windows. Кросс-сборка подтверждает только компиляцию платформенных файлов.
 - Ограничение окружения: Go сообщал о невозможности обновить stat cache в read-only `/home/user/.gvm/.cache/pkg/cache/download`; все перечисленные build/vet команды завершились с кодом 0.
 
+## F02-T03 — SQLite-индекс
+
+- PASS `go env CGO_ENABLED` — `1`; PASS `gcc --version` — GCC 14.2.0 доступен.
+- PASS `go mod tidy` — `github.com/mattn/go-sqlite3 v1.14.53` записан как разрешённая прямая зависимость.
+- PASS `gofmt -w internal/services/documents/model.go internal/services/documents/store.go internal/services/documents/index.go` — форматирование применено.
+- PASS `go vet ./... && go build ./...` — exit code 0 на Linux; компиляция использует CGO.
+- PASS `git diff --check` — whitespace/conflict check.
+- NOT RUN — runtime-проверки list/search, reopen, удаления SQLite-файла, повреждения базы, рассогласованного индекса, JSON-неизменности и отказа транзакции. Автоматизированные тесты не добавлялись и не запускались.
+- Ограничение окружения: Go вывел предупреждение о невозможности обновить stat cache в read-only `/home/user/.gvm/.cache/pkg/cache/download`, но `go vet` и `go build` завершились с кодом 0.
+
 ## Остальные сценарии F02
 
 Автосохранение, восстановление после перезапуска, SQLite, атомарная запись, экспорт и связанные с ними проверки относятся к F02-T02–T04 и не выполнялись в F02-T01.

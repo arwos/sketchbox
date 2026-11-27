@@ -3,6 +3,7 @@ package documents
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -27,6 +28,8 @@ var ErrRevisionConflict = errors.New("page revision conflict")
 // for the next update.
 type Store struct {
 	directory string
+	database  *sql.DB
+	closed    bool
 	mu        sync.RWMutex
 }
 
@@ -65,8 +68,14 @@ func NewStore(dataDirectory string) (*Store, error) {
 		return nil, fmt.Errorf("create Sketchbox pages directory %q: %w", pagesDirectory, err)
 	}
 	store := &Store{directory: pagesDirectory}
-	if _, err := store.Recover(); err != nil {
+	pages, err := store.Recover()
+	if err != nil {
 		return nil, fmt.Errorf("recover Sketchbox pages: %w", err)
+	}
+	databasePath := filepath.Join(absoluteDirectory, indexDatabaseName)
+	store.database, err = openPageIndex(databasePath, pages)
+	if err != nil {
+		return nil, fmt.Errorf("open Sketchbox page index: %w", err)
 	}
 	return store, nil
 }
@@ -74,6 +83,25 @@ func NewStore(dataDirectory string) (*Store, error) {
 // Directory returns the directory that contains page JSON documents.
 func (s *Store) Directory() string {
 	return s.directory
+}
+
+// Close releases the SQLite index connection. JSON page files remain intact.
+func (s *Store) Close() error {
+	if s == nil {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed {
+		return nil
+	}
+	s.closed = true
+	if s.database == nil {
+		return nil
+	}
+	err := s.database.Close()
+	s.database = nil
+	return err
 }
 
 // Save creates or updates a page atomically. For a new page, the store assigns
@@ -93,6 +121,9 @@ func (s *Store) Save(page Page) (Page, error) {
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.closed || s.database == nil {
+		return Page{}, errors.New("page store is closed")
+	}
 
 	path := s.pagePath(page.ID)
 	stored, err := readPage(path)
@@ -125,6 +156,9 @@ func (s *Store) Save(page Page) (Page, error) {
 	if err := writeAtomic(path, encoded); err != nil {
 		return Page{}, fmt.Errorf("save page %q: %w", page.ID, err)
 	}
+	if err := s.indexPage(context.Background(), page); err != nil {
+		return page, fmt.Errorf("%w: %w", ErrIndexSyncAfterSave, err)
+	}
 	return page, nil
 }
 
@@ -143,6 +177,9 @@ func (s *Store) Load(id string) (Page, error) {
 
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	if s.closed {
+		return Page{}, errors.New("page store is closed")
+	}
 	path := s.pagePath(id)
 	page, err := readPage(path)
 	if err != nil {
@@ -163,6 +200,9 @@ func (s *Store) Recover() ([]Page, error) {
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	if s.closed {
+		return nil, errors.New("page store is closed")
+	}
 
 	entries, err := os.ReadDir(s.directory)
 	if err != nil {
