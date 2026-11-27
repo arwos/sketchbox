@@ -29,6 +29,16 @@ make deb
 - `make run` собирает frontend и запускает сервис из исходников в foreground. Остановка — `Ctrl+C`.
 - `make deb` собирает `.deb` для нативной Linux amd64 и складывает его в `dist/deb/s/sketchbox/`. Пакет содержит бинарник, Vite assets, SQL migrations, README и безопасный пример конфигурации; runtime использует ресурсы, встроенные в бинарник.
 
+## Установка
+
+Чтобы собрать Debian-пакет, установите `deb-builder` и `dpkg-deb`, затем выполните `make deb`. Команда печатает полный путь к amd64-пакету в каталоге `dist/deb/s/sketchbox/`. На Debian/Ubuntu установите последнюю созданную версию:
+
+```sh
+sudo apt install "./$(ls -t dist/deb/s/sketchbox/sketchbox_*_amd64.deb | head -n 1)"
+```
+
+После установки запустите `sketchbox` из терминала. Пакет не устанавливает systemd unit и не включает автозапуск. Для macOS и Windows собирайте бинарник нативно из исходников командой `make build`; Windows-исполняемый файл называется `sketchbox.exe`. Для SQLite нужны C toolchain соответствующей ОС.
+
 ## Запуск через Podman
 
 Соберите frontend и бинарник, затем образ:
@@ -49,13 +59,30 @@ podman-compose -f compose.yaml up -d
 
 После `make build` запустите `./sketchbox` (на Windows — `sketchbox.exe`) и откройте <http://127.0.0.1:8080>.
 
-Экспортируйте сохранённую страницу в отдельный JSON-файл по её ID:
+## Экспорт страницы
+
+ID можно скопировать из адреса открытой страницы (`/pages/<page-id>`). Экспортируйте её в отдельный JSON-файл:
 
 ```sh
-./sketchbox export --output ./page.json <page-id>
+./sketchbox export -o ./page.json <page-id>
 ```
 
-Также доступен короткий флаг `-o`. Команда атомарно записывает версионированный документ и не меняет сохранённую страницу; путь назначения должен находиться вне внутренней папки `pages`.
+Для установленного пакета используйте `sketchbox export -o ./page.json <page-id>`. Команда атомарно записывает версионированный JSON и не меняет исходную страницу. Каталог назначения должен существовать; путь файла должен быть вне внутренней папки `pages` и не совпадать с SQLite-индексом. Запускайте экспорт с тем же пользователем и теми же переменными окружения, что и Sketchbox, чтобы открыть то же хранилище.
+
+## Каталоги данных
+
+Папка данных — `sketchbox` внутри системного каталога конфигурации текущего пользователя:
+
+| ОС | Папка Sketchbox |
+| --- | --- |
+| Linux | `${XDG_CONFIG_HOME:-$HOME/.config}/sketchbox` |
+| macOS | `$HOME/Library/Application Support/sketchbox` |
+| Windows | `%AppData%\sketchbox` |
+| Podman Compose | `/var/lib/sketchbox` внутри контейнера, в volume `sketchbox-data` |
+
+В корне лежат `config.unic` и производный SQLite-индекс `index.sqlite`; JSON-документы страниц — в `pages/`. Имена JSON-файлов вычисляются из ID страницы. JSON — источник истины, отсутствующий или повреждённый индекс можно восстановить из сохранённых документов. В Linux переменная `XDG_CONFIG_HOME` меняет общий корень конфигурации и данных. Флаг `-config` выбирает только файл настроек и не переносит данные; UNIC позволяет менять порт и отключать MCP.
+
+Для резервной копии остановите Sketchbox и скопируйте всю папку `sketchbox`. JSON-файлы в `pages/` содержат страницы; `index.sqlite` можно восстановить при следующем запуске. Для отдельной копии одной страницы используйте CLI export.
 
 ## Конфигурация
 
@@ -72,3 +99,9 @@ make run ARGS="-config /path/to/config.unic"
 ## MCP
 
 При стандартном порте MCP Streamable HTTP endpoint доступен локальному клиенту по адресу <http://127.0.0.1:8080/mcp>. Доступны tools чтения `list_pages`, `get_page`, `get_component_catalog`, создания страницы `create_page` и атомарного изменения дерева `mutate_page`. Origin браузерного клиента ограничен локальными адресами `127.0.0.1` и `localhost` на настроенном порту; MCP-клиент без заголовка Origin также может подключиться.
+
+## Nginx TLS gateway
+
+Пример [deploy/nginx/sketchbox.conf](deploy/nginx/sketchbox.conf) завершает TLS в Nginx и проксирует HTTP на Sketchbox на том же компьютере. Замените пути сертификата и ключа в конфигурации и разместите её в Nginx `http` context, например в `conf.d`. Пример слушает только `127.0.0.1:8443`; после настройки локальный адрес — <https://localhost:8443>.
+
+Sketchbox не имеет авторизации и рассчитан на локальный доступ. Оставляйте listener gateway на loopback и не публикуйте порт в локальную сеть или интернет. Nginx переписывает Origin для `/api/rpc` и `/mcp`, чтобы соответствовать локальному allowlist текущего сервиса. Если порт Sketchbox меняется, обновите upstream и эти Origin значения в примере.

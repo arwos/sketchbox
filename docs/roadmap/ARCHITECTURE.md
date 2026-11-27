@@ -1,6 +1,6 @@
 # Sketchbox — архитектура и дорожная карта
 
-Дата согласования: 2026-11-27. Состояние: план согласован; F01–F03 реализованы, F04-T01–T04 и F05-T01–T04 готовы, F06-T01–T03 реализованы, F06-T04 предстоит.
+Дата согласования: 2026-11-27. Состояние: план согласован; F01–F03 реализованы, F04-T01–T04 и F05-T01–T04 готовы, F06-T01–T04 реализованы.
 
 ## Назначение и границы
 
@@ -96,7 +96,7 @@ Sketchbox — локальный редактор статичных wireframe-�
 - `web/src/widgets/component-palette`: поиск по каталогу и категории, отправка или drag component ID в страницу. F04-T01 подключает `HomePage` к persistent JSON-документам через page entity API; F04-T02 реализует манипуляции над деревом и холстом.
 - `internal/app/sketch` координирует создание, список, загрузку и сохранение страниц через `internal/services/documents`. `internal/transport/handlers/api` предоставляет локальные page CRUD endpoints; `internal/deps` подключает их к HTTP-серверу.
 - `web/src/entities/page/model/tree.ts` владеет иммутабельными операциями дерева узлов. UI переносит целые поддеревья между корнем и разрешёнными контейнерами, сохраняя ID потомков.
-- deploy/deb/.deb.yaml: конфигурация amd64 Debian-пакета; `deploy/image/Containerfile` и `deploy/compose.yaml` собирают Podman-образ и локальный Compose runtime с persistent named volume для F06-T03.
+- deploy/deb/.deb.yaml: конфигурация amd64 Debian-пакета; `deploy/image/Containerfile` и `deploy/compose.yaml` собирают Podman-образ и локальный Compose runtime с persistent named volume для F06-T03; `deploy/nginx/sketchbox.conf` показывает loopback TLS gateway для F06-T04.
 
 Это целевые границы. При реализации проверять FSD и направление импортов, держать DTO рядом с транспортом и не передавать транспортные типы в persistence.
 
@@ -108,7 +108,7 @@ Sketchbox — локальный редактор статичных wireframe-�
 
 Команды и локальный runtime проверены на Linux. F06-T01 собирает бинарник нативно текущей ОС; сборка и запуск на macOS/Windows остаются непроверенными на текущем Linux-хосте.
 
-Для Linux подготовлен Debian-пакет amd64 через разрешённый github.com/osspkg/deb-builder; архитектуру и metadata нужно подтвердить перед публикацией. Podman-образ строится из полного локального build, запускается через `podman-compose` с `pasta`, публикует только loopback-порт и хранит документы в named volume `/var/lib/sketchbox`. Нативная сборка бинарника реализована для текущей целевой ОС; сборки и запуск на macOS/Windows требуют отдельной проверки на этих системах. TLS не реализуется в Go-сервисе; в F06-T04 будет пример Nginx gateway, завершающего TLS при отдельной внешней публикации.
+Для Linux подготовлен Debian-пакет amd64 через разрешённый github.com/osspkg/deb-builder; архитектуру и metadata нужно подтвердить перед публикацией. Podman-образ строится из полного локального build, запускается через `podman-compose` с `pasta`, публикует только loopback-порт и хранит документы в named volume `/var/lib/sketchbox`. Нативная сборка бинарника проверена на текущей ОС; сборка и запуск на macOS/Windows требуют отдельной проверки на этих системах. TLS завершается вне Go-сервиса: `deploy/nginx/sketchbox.conf` содержит пример loopback Nginx gateway, согласованный с текущим Origin allowlist и моделью без авторизации.
 
 Release QA проверяет полный build с Vite-ресурсами, сборку .deb, контейнер и Compose, содержимое артефактов и отсутствие секретов. Это не доказывает запуск или поведение приложения. Запуск контейнера, установка пакета, миграция SQLite, запуск Go-сервиса и обновление прямой страницы UI проверяются отдельно в disposable-средах, когда соответствующие функции реализованы.
 

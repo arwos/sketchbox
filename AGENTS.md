@@ -32,3 +32,10 @@
 - Проверенная Compose-команда: из `deploy` выполнить `podman-compose -f compose.yaml config`, затем `podman-compose -f compose.yaml up -d`; остановка — `podman-compose -f compose.yaml down`. `down` сохраняет именованный volume; `down --volumes` удаляет данные.
 - Compose использует rootless `pasta`, порт хоста привязывается к loopback, данные приложения хранятся в `/var/lib/sketchbox`. Host override `SKETCHBOX_LISTEN_HOST=0.0.0.0` предназначен для контейнера; backend игнорирует другие значения и остаётся на `127.0.0.1` по умолчанию.
 - Runtime проверка F06-T03 прошла на Linux с Podman 5.4.2 и podman-compose 1.3.0. В managed workspace потребовались временные каталоги Podman runtime/storage; для обычной настройки использовать provider по выбору пользователя и учитывать, что `podman compose` передаёт вызов установленному внешнему Compose provider.
+
+## Документация F06-T04 — установка и gateway
+
+- Default data root — `os.UserConfigDir()/sketchbox`: Linux использует `XDG_CONFIG_HOME` или `~/.config`, macOS — `~/Library/Application Support`, Windows — `%AppData%`; контейнер F06-T03 — `/var/lib/sketchbox`.
+- `sketchbox export -o <path> <page-id>` использует тот же default store, что и сервис. При смене data root сохраняйте одинаковое окружение для сервиса и CLI; `-config` меняет только UNIC-файл.
+- Debian install path у build может получить новую revision. README выбирает последний `sketchbox_*_amd64.deb` из `dist/deb/s/sketchbox/`; фактический package install в managed workspace не прошёл из-за запрета `sudo` (`no new privileges`), и его нельзя считать проверенным.
+- `deploy/nginx/sketchbox.conf` проверен через `nginx -t` в disposable `nginx:stable-alpine` container. Он завершает TLS на `127.0.0.1:8443`, upstream `127.0.0.1:8080`; Nginx host runtime и proxy end-to-end не проверялись. Не менять loopback bind для сервиса без отдельного решения по авторизации.
