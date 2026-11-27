@@ -39,6 +39,15 @@
 - NOT RUN — runtime-проверки list/search, reopen, удаления SQLite-файла, повреждения базы, рассогласованного индекса, JSON-неизменности и отказа транзакции. Автоматизированные тесты не добавлялись и не запускались.
 - Ограничение окружения: Go вывел предупреждение о невозможности обновить stat cache в read-only `/home/user/.gvm/.cache/pkg/cache/download`, но `go vet` и `go build` завершились с кодом 0.
 
+## F02-T04 — CLI-экспорт страницы
+
+- PASS `gofmt -w cmd/sketchbox/main.go internal/commands/export/command.go internal/services/documents/export.go` — форматирование применено.
+- PASS `GOCACHE=/tmp/sketchbox-gocache go vet ./...` — exit code 0.
+- PASS `GOCACHE=/tmp/sketchbox-gocache go build ./...` — exit code 0 на Linux.
+- PASS `git diff --check` — whitespace/conflict check.
+- NOT RUN — runtime-экспорт реальной страницы, повторное чтение через `UnmarshalPage`, проверка отсутствия изменений исходного JSON/revision и ошибок пути/ID. Автоматизированные тесты не добавлялись и не запускались.
+- Ограничение окружения: `go build` напечатал нефатальное предупреждение о read-only stat cache в `/home/user/.gvm/.cache/pkg/cache/download`; команда завершилась с кодом 0.
+
 ## Остальные сценарии F02
 
 Автосохранение, восстановление после перезапуска, SQLite, атомарная запись, экспорт и связанные с ними проверки относятся к F02-T02–T04 и не выполнялись в F02-T01.

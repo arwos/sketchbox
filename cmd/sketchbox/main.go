@@ -7,14 +7,37 @@ import (
 	"os"
 	"os/signal"
 
+	pageexport "github.com/arwos/sketchbox/internal/commands/export"
 	"github.com/arwos/sketchbox/internal/commands/serve"
 	"github.com/arwos/sketchbox/internal/settings"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "export" {
+		if err := pageexport.Run(os.Args[2:]); err != nil {
+			log.Printf("sketchbox: %v", err)
+			os.Exit(1)
+		}
+		return
+	}
+
 	var configPath string
 	flag.StringVar(&configPath, "config", "", "path to optional UNIC config file")
+	flag.Usage = func() {
+		log.Printf("usage: sketchbox [-config <path>] [export --output <path> <page-id>]")
+	}
 	flag.Parse()
+	if flag.NArg() > 0 {
+		if flag.Arg(0) == "export" {
+			if err := pageexport.Run(flag.Args()[1:]); err != nil {
+				log.Printf("sketchbox: %v", err)
+				os.Exit(1)
+			}
+			return
+		}
+		log.Printf("sketchbox: unknown command %q; use 'export' or omit the command to start the service", flag.Arg(0))
+		os.Exit(2)
+	}
 
 	configuration, err := settings.Load(configPath)
 	if err != nil {
