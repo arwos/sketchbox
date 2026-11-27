@@ -13,3 +13,5 @@ export type {
   ComponentProperty,
   ComponentPropertyValue,
 } from "./model/catalog";
+export { WireframePreview } from "./ui/WireframePreview";
+export type { WireframePreviewProps } from "./ui/WireframePreview";

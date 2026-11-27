@@ -88,6 +88,7 @@ Sketchbox — локальный редактор статичных wireframe-�
 - internal/transport/handlers/api и websocket: API UI и WebSocket JSON-RPC.
 - internal/transport/handlers/mcp: MCP tools и приведение ошибок к MCP.
 - web/src: слои app, pages, widgets, features, entities и shared.
+- `web/src/entities/component-catalog/ui`: статические чёрно-белые component previews, безопасная нормализация props по каталогу и общий диагностический fallback; подключение в palette выполняется в F03-T03.
 - migrations/sqlite и migrations/embed.go: версия схемы индекса.
 - deploy/deb, deploy/image и deploy/compose.yaml: выпускные артефакты Linux/Podman.
 

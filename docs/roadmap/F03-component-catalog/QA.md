@@ -9,7 +9,7 @@
 
 ## Команды и результаты
 
-Проверки не запускались; реализация не начата. Команды проверки определяются вместе с разрешённым toolchain в F01.
+Проверки определяются вместе с разрешённым toolchain в F01.
 
 ## F03-T01 — официальный каталог и метаданные
 
@@ -18,3 +18,11 @@
 - PASS `pnpm --dir web run lint` — Oxlint завершился с кодом 0.
 - PASS `git diff --check` — whitespace/conflict check.
 - NOT RUN — runtime/UI проверка отображения списка и работы properties. UI-палитра и renderer относятся к F03-T02/T03. Автоматизированные тесты не добавлялись и не запускались.
+
+## F03-T02 — монохромные wireframe-отрисовки
+
+- PASS `pnpm --dir web run build` — TypeScript typecheck и Vite production build завершились с кодом 0.
+- PASS `pnpm --dir web run lint` — Oxlint завершился с кодом 0.
+- PASS `git diff --check` — whitespace/conflict check.
+- PASS — code review renderer dispatch: специализированные previews покрывают записи каталога; отсутствующий renderer возвращает общий fallback с `data-renderer="fallback"`, названием, ID и всеми объявленными property values. Неизвестный ID возвращает `data-renderer="unknown"`.
+- NOT RUN — браузерная визуальная проверка и интерактивное редактирование. Preview пока экспортируется entity, но не подключён к панели; подключение и end-to-end проверка относятся к F03-T03. Автоматизированные тесты не добавлялись и не запускались.
