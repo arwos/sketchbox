@@ -1,6 +1,6 @@
 # Sketchbox — архитектура и дорожная карта
 
-Дата согласования: 2026-11-27. Состояние: план согласован; F01–F03 реализованы, F04 выполняется (F04-T01 готова), F05–F06 предстоят.
+Дата согласования: 2026-11-27. Состояние: план согласован; F01–F03 реализованы, F04 выполняется (F04-T01 и F04-T02 готовы), F05–F06 предстоят.
 
 ## Назначение и границы
 
@@ -91,8 +91,9 @@ Sketchbox — локальный редактор статичных wireframe-�
 - internal/transport/handlers/mcp: MCP tools и приведение ошибок к MCP.
 - web/src: слои app, pages, widgets, features, entities и shared.
 - `web/src/entities/component-catalog/ui`: статические чёрно-белые component previews, безопасная нормализация props по каталогу и общий диагностический fallback.
-- `web/src/widgets/component-palette`: поиск по каталогу и категории, отправка component ID в страницу. F04-T01 подключает `HomePage` к persistent JSON-документам через page entity API; полный canvas editing и действия над деревом относятся к F04-T02.
+- `web/src/widgets/component-palette`: поиск по каталогу и категории, отправка или drag component ID в страницу. F04-T01 подключает `HomePage` к persistent JSON-документам через page entity API; F04-T02 реализует манипуляции над деревом и холстом.
 - `internal/app/sketch` координирует создание, список, загрузку и сохранение страниц через `internal/services/documents`. `internal/transport/handlers/api` предоставляет локальные page CRUD endpoints; `internal/deps` подключает их к HTTP-серверу.
+- `web/src/entities/page/model/tree.ts` владеет иммутабельными операциями дерева узлов. UI переносит целые поддеревья между корнем и разрешёнными контейнерами, сохраняя ID потомков.
 - migrations/sqlite и migrations/embed.go: версия схемы индекса.
 - deploy/deb, deploy/image и deploy/compose.yaml: выпускные артефакты Linux/Podman.
 

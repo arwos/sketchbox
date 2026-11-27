@@ -4,6 +4,7 @@ import {
   componentCategories,
   type ComponentCategoryID,
 } from "@/entities/component-catalog";
+import { setPageDragPayload } from "@/entities/page";
 
 export interface ComponentPaletteProps {
   onAddComponent: (componentId: string) => void;
@@ -53,6 +54,7 @@ export function ComponentPalette({ onAddComponent }: ComponentPaletteProps) {
       <p className="mt-2 text-xs leading-5 text-neutral-600" aria-live="polite">
         {normalizedQuery ? `Найдено: ${resultCount}` : `${componentCatalog.length} компонентов`}
       </p>
+      <p className="text-xs leading-5 text-neutral-600">Нажмите компонент или перетащите его на холст.</p>
 
       <div className="mt-2 min-h-0 space-y-1">
         {categories.map((category) => (
@@ -66,9 +68,11 @@ export function ComponentPalette({ onAddComponent }: ComponentPaletteProps) {
                 <li key={component.id}>
                   <button
                     type="button"
+                    draggable
                     onClick={() => onAddComponent(component.id)}
+                    onDragStart={(event) => setPageDragPayload(event.dataTransfer, { kind: "component", id: component.id }, "copy")}
                     className="group flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-sm text-neutral-900 hover:border-neutral-500 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-1"
-                    aria-label={`Добавить ${component.displayName}`}
+                    aria-label={`Добавить ${component.displayName}; компонент можно перетащить на холст`}
                   >
                     <span className="min-w-0">
                       <span className="block truncate">{component.displayName}</span>

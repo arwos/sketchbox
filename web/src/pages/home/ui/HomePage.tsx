@@ -1,11 +1,24 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import {
   createDefaultProps,
   getComponentDefinition,
   WireframePreview,
 } from "@/entities/component-catalog";
-import { createPage, listPages, loadPage, savePage } from "@/entities/page";
-import type { PageDocument, PageNode, PageSummary } from "@/entities/page";
+import {
+  countPageNodes,
+  createPage,
+  findNodeLocation,
+  hasPageDragPayload,
+  insertPageNode,
+  listPages,
+  loadPage,
+  movePageNode,
+  readPageDragPayload,
+  removePageNode,
+  savePage,
+  setPageDragPayload,
+} from "@/entities/page";
+import type { NodeDropTarget, PageDocument, PageDragPayload, PageNode, PageSummary } from "@/entities/page";
 import { ComponentPalette } from "@/widgets/component-palette";
 
 interface PageRoute {
@@ -26,15 +39,75 @@ function readPageRoute(): PageRoute {
   }
 }
 
-function findNode(nodes: readonly PageNode[], id: string): PageNode | null {
-  const pending = [...nodes];
-  while (pending.length > 0) {
-    const node = pending.pop();
-    if (!node) continue;
-    if (node.id === id) return node;
-    pending.push(...node.children);
+const additionalContainerTypes = new Set([
+  "alert-dialog",
+  "button-group",
+  "command",
+  "context-menu",
+  "dialog",
+  "drawer",
+  "dropdown-menu",
+  "field",
+  "hover-card",
+  "input-group",
+  "menubar",
+  "message-scroller",
+  "navigation-menu",
+  "popover",
+  "radio-group",
+  "select",
+  "sheet",
+  "sidebar",
+  "table",
+  "tabs",
+  "toggle-group",
+  "tooltip",
+]);
+
+function acceptsChildren(node: PageNode): boolean {
+  const definition = getComponentDefinition(node.type);
+  return (definition?.category === "layout" && node.type !== "separator") || additionalContainerTypes.has(node.type);
+}
+
+type DropPlacement = "before" | "inside" | "after";
+
+interface PageMutationResult {
+  nodes: PageNode[];
+  announcement: string;
+  selectedNodeID?: string;
+}
+
+type PageNodeMutation = (page: PageDocument) => PageMutationResult | null;
+
+function getNodeDropTarget(event: DragEvent<HTMLElement>, node: PageNode): { target: NodeDropTarget; placement: DropPlacement } {
+  const bounds = event.currentTarget.getBoundingClientRect();
+  const relativeY = bounds.height > 0 ? (event.clientY - bounds.top) / bounds.height : 0.5;
+  if (acceptsChildren(node) && relativeY >= 0.25 && relativeY <= 0.75) {
+    return { target: { kind: "inside", parentID: node.id }, placement: "inside" };
   }
-  return null;
+  const placement: DropPlacement = relativeY < 0.5 ? "before" : "after";
+  return { target: { kind: placement, nodeID: node.id }, placement };
+}
+
+function dropPlacementClass(placement: DropPlacement | null): string {
+  if (placement === "before") return "border-t-2 border-t-neutral-950";
+  if (placement === "after") return "border-b-2 border-b-neutral-950";
+  if (placement === "inside") return "ring-2 ring-inset ring-neutral-800 bg-neutral-50";
+  return "";
+}
+
+function flattenPageNodes(nodes: readonly PageNode[]): PageNode[] {
+  return nodes.flatMap((node) => [node, ...flattenPageNodes(node.children)]);
+}
+
+function addSubtreeIDs(node: PageNode, ids: Set<string>) {
+  ids.add(node.id);
+  node.children.forEach((child) => addSubtreeIDs(child, ids));
+}
+
+function dragLeftTarget(event: DragEvent<HTMLElement>): boolean {
+  const relatedTarget = event.relatedTarget;
+  return !(relatedTarget instanceof Node && event.currentTarget.contains(relatedTarget));
 }
 
 function nextPageName(pages: readonly PageSummary[]): string {
@@ -61,24 +134,91 @@ function displayProperty(value: unknown): string {
 
 function LayerBranch({
   node,
+  siblings,
+  parentID,
   depth,
   selectedNodeID,
   onSelect,
+  onMoveNode,
+  onDropPayload,
+  onDeleteNode,
 }: {
   node: PageNode;
+  siblings: readonly PageNode[];
+  parentID: string | null;
   depth: number;
   selectedNodeID: string;
   onSelect: (id: string) => void;
+  onMoveNode: (id: string, target: NodeDropTarget) => void;
+  onDropPayload: (payload: PageDragPayload, target: NodeDropTarget) => void;
+  onDeleteNode: (id: string) => void;
 }) {
+  const [dropPlacement, setDropPlacement] = useState<DropPlacement | null>(null);
   const definition = getComponentDefinition(node.type);
   const selected = selectedNodeID === node.id;
+  const index = siblings.findIndex((sibling) => sibling.id === node.id);
+
+  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    const previous = siblings[index - 1];
+    const next = siblings[index + 1];
+    if (event.altKey && event.key === "ArrowUp" && previous) {
+      event.preventDefault();
+      onMoveNode(node.id, { kind: "before", nodeID: previous.id });
+    } else if (event.altKey && event.key === "ArrowDown" && next) {
+      event.preventDefault();
+      onMoveNode(node.id, { kind: "after", nodeID: next.id });
+    } else if (event.altKey && event.key === "ArrowRight" && previous && acceptsChildren(previous)) {
+      event.preventDefault();
+      onMoveNode(node.id, { kind: "inside", parentID: previous.id });
+    } else if (event.altKey && event.key === "ArrowLeft" && parentID) {
+      event.preventDefault();
+      onMoveNode(node.id, { kind: "after", nodeID: parentID });
+    } else if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      onDeleteNode(node.id);
+    }
+  }
+
+  function handleDragOver(event: DragEvent<HTMLButtonElement>) {
+    if (!hasPageDragPayload(event.dataTransfer)) return;
+    const { placement } = getNodeDropTarget(event, node);
+    event.preventDefault();
+    event.stopPropagation();
+    setDropPlacement(placement);
+  }
+
+  function handleDrop(event: DragEvent<HTMLButtonElement>) {
+    const payload = readPageDragPayload(event.dataTransfer);
+    if (!payload) return;
+    const { target } = getNodeDropTarget(event, node);
+    event.preventDefault();
+    event.stopPropagation();
+    setDropPlacement(null);
+    onDropPayload(payload, target);
+  }
+
   return (
-    <li className="min-w-0" style={{ paddingInlineStart: `${Math.min(depth, 8) * 0.75}rem` }}>
+    <li className={`min-w-0 rounded-md ${dropPlacementClass(dropPlacement)}`} style={{ paddingInlineStart: `${Math.min(depth, 8) * 0.75}rem` }}>
       <button
         type="button"
+        draggable
         onClick={() => onSelect(node.id)}
+        onKeyDown={handleKeyDown}
+        onDragStart={(event) => {
+          event.stopPropagation();
+          onSelect(node.id);
+          setPageDragPayload(event.dataTransfer, { kind: "node", id: node.id }, "move");
+        }}
+        onDragEnd={() => setDropPlacement(null)}
+        onDragOver={handleDragOver}
+        onDragLeave={(event) => {
+          if (dragLeftTarget(event)) setDropPlacement(null);
+        }}
+        onDrop={handleDrop}
         aria-pressed={selected}
-        className={`flex min-h-11 w-full min-w-0 items-center justify-between gap-2 rounded-md px-2.5 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${selected ? "border border-neutral-900 bg-neutral-100 font-medium text-neutral-950" : "border border-transparent text-neutral-800 hover:bg-neutral-100"}`}
+        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowRight Alt+ArrowLeft Delete Backspace"
+        title="Alt+↑/↓: порядок; Alt+→: вложить; Alt+←: вынести; Delete: удалить"
+        className={`flex min-h-11 w-full min-w-0 cursor-grab items-center justify-between gap-2 rounded-md px-2.5 text-left text-sm active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${selected ? "border border-neutral-900 bg-neutral-100 font-medium text-neutral-950" : "border border-transparent text-neutral-800 hover:bg-neutral-100"}`}
       >
         <span className="min-w-0 truncate">{definition?.displayName ?? node.type}</span>
         <span className="shrink-0 text-xs text-neutral-600">{node.children.length > 0 ? node.children.length : ""}</span>
@@ -86,7 +226,18 @@ function LayerBranch({
       {node.children.length > 0 ? (
         <ul className="m-0 list-none space-y-1 p-0 pt-1">
           {node.children.map((child) => (
-            <LayerBranch key={child.id} node={child} depth={depth + 1} selectedNodeID={selectedNodeID} onSelect={onSelect} />
+            <LayerBranch
+              key={child.id}
+              node={child}
+              siblings={node.children}
+              parentID={node.id}
+              depth={depth + 1}
+              selectedNodeID={selectedNodeID}
+              onSelect={onSelect}
+              onMoveNode={onMoveNode}
+              onDropPayload={onDropPayload}
+              onDeleteNode={onDeleteNode}
+            />
           ))}
         </ul>
       ) : null}
@@ -98,10 +249,16 @@ function LayerTree({
   nodes,
   selectedNodeID,
   onSelect,
+  onMoveNode,
+  onDropPayload,
+  onDeleteNode,
 }: {
   nodes: readonly PageNode[];
   selectedNodeID: string;
   onSelect: (id: string) => void;
+  onMoveNode: (id: string, target: NodeDropTarget) => void;
+  onDropPayload: (payload: PageDragPayload, target: NodeDropTarget) => void;
+  onDeleteNode: (id: string) => void;
 }) {
   if (nodes.length === 0) {
     return <p className="px-2 py-2 text-sm text-neutral-600">На странице пока нет элементов</p>;
@@ -109,9 +266,83 @@ function LayerTree({
   return (
     <ul className="m-0 list-none space-y-1 p-0">
       {nodes.map((node) => (
-        <LayerBranch key={node.id} node={node} depth={0} selectedNodeID={selectedNodeID} onSelect={onSelect} />
+        <LayerBranch
+          key={node.id}
+          node={node}
+          siblings={nodes}
+          parentID={null}
+          depth={0}
+          selectedNodeID={selectedNodeID}
+          onSelect={onSelect}
+          onMoveNode={onMoveNode}
+          onDropPayload={onDropPayload}
+          onDeleteNode={onDeleteNode}
+        />
       ))}
     </ul>
+  );
+}
+
+function LayerActions({
+  nodes,
+  selectedNodeID,
+  onMoveNode,
+  onDeleteNode,
+}: {
+  nodes: readonly PageNode[];
+  selectedNodeID: string;
+  onMoveNode: (id: string, target: NodeDropTarget) => void;
+  onDeleteNode: (id: string) => void;
+}) {
+  const [destinationID, setDestinationID] = useState("");
+  const location = findNodeLocation(nodes, selectedNodeID);
+  if (!location) return null;
+  const previous = location.siblings[location.index - 1];
+  const next = location.siblings[location.index + 1];
+  const excludedIDs = new Set<string>();
+  addSubtreeIDs(location.node, excludedIDs);
+  const containers = flattenPageNodes(nodes).filter((node) => acceptsChildren(node) && !excludedIDs.has(node.id));
+  const validDestinationID = containers.some((node) => node.id === destinationID) ? destinationID : "";
+  const buttonClass = "min-h-11 rounded-md border border-neutral-300 bg-white px-2 text-left text-xs text-neutral-900 hover:border-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-50";
+
+  return (
+    <div className="mt-3 border-t border-neutral-200 pt-3">
+      <h3 className="text-xs font-semibold text-neutral-800">Действия со слоем</h3>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <button type="button" aria-label="Переместить выбранный элемент выше" className={buttonClass} disabled={!previous} onClick={() => previous && onMoveNode(location.node.id, { kind: "before", nodeID: previous.id })}>Выше</button>
+        <button type="button" aria-label="Переместить выбранный элемент ниже" className={buttonClass} disabled={!next} onClick={() => next && onMoveNode(location.node.id, { kind: "after", nodeID: next.id })}>Ниже</button>
+        <button type="button" aria-label="Вложить выбранный элемент в предыдущий контейнер" className={buttonClass} disabled={!previous || !acceptsChildren(previous)} onClick={() => previous && onMoveNode(location.node.id, { kind: "inside", parentID: previous.id })}>Вложить</button>
+        <button type="button" aria-label="Вынести выбранный элемент на уровень выше" className={buttonClass} disabled={!location.parentID} onClick={() => location.parentID && onMoveNode(location.node.id, { kind: "after", nodeID: location.parentID })}>Вынести</button>
+        <button type="button" aria-label="Переместить выбранный элемент на верхний уровень" className={`${buttonClass} col-span-2`} disabled={!location.parentID} onClick={() => onMoveNode(location.node.id, { kind: "root" })}>На верхний уровень</button>
+        <label htmlFor="layer-container-destination" className="col-span-2 space-y-1 text-xs text-neutral-700">
+          <span className="block">Вложить в любой контейнер</span>
+          <select
+            id="layer-container-destination"
+            value={validDestinationID}
+            onChange={(event) => setDestinationID(event.target.value)}
+            className="min-h-11 w-full rounded-md border border-neutral-300 bg-white px-2 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+          >
+            <option value="">Выберите контейнер</option>
+            {containers.map((container) => (
+              <option key={container.id} value={container.id}>
+                {getComponentDefinition(container.type)?.displayName ?? container.type} — {container.id.slice(0, 8)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          aria-label="Переместить выбранный элемент внутрь выбранного контейнера"
+          className={`${buttonClass} col-span-2`}
+          disabled={!validDestinationID}
+          onClick={() => validDestinationID && onMoveNode(location.node.id, { kind: "inside", parentID: validDestinationID })}
+        >
+          Переместить внутрь
+        </button>
+        <button type="button" aria-label="Удалить выбранный элемент и все его вложения" className={`${buttonClass} col-span-2 border-neutral-500`} onClick={() => onDeleteNode(location.node.id)}>Удалить выбранный элемент</button>
+      </div>
+      <p className="mt-2 text-xs leading-5 text-neutral-600">Клавиши на выбранном слое: Alt+↑/↓ — порядок, Alt+→/← — вложить или вынести, Delete — удалить.</p>
+    </div>
   );
 }
 
@@ -147,21 +378,77 @@ function PageInspector({ node }: { node: PageNode | null }) {
 
 function CanvasNode({
   node,
-  selected,
+  selectedNodeID,
   onSelect,
+  onDropPayload,
 }: {
   node: PageNode;
-  selected: boolean;
+  selectedNodeID: string;
   onSelect: (id: string) => void;
+  onDropPayload: (payload: PageDragPayload, target: NodeDropTarget) => void;
 }) {
+  const [dropPlacement, setDropPlacement] = useState<DropPlacement | null>(null);
   const definition = getComponentDefinition(node.type);
+  const selected = selectedNodeID === node.id;
+
+  function handleInsideDragOver(event: DragEvent<HTMLDivElement>) {
+    if (!hasPageDragPayload(event.dataTransfer) || !acceptsChildren(node)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setDropPlacement("inside");
+  }
+
+  function handleInsideDrop(event: DragEvent<HTMLDivElement>) {
+    const payload = readPageDragPayload(event.dataTransfer);
+    if (!payload || !acceptsChildren(node)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setDropPlacement(null);
+    onDropPayload(payload, { kind: "inside", parentID: node.id });
+  }
+
   return (
-    <article className={`min-w-0 rounded-md border p-2 ${selected ? "border-neutral-900 ring-1 ring-neutral-900" : "border-neutral-300"}`}>
+    <article
+      draggable
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelect(node.id);
+      }}
+      onDragStart={(event) => {
+        event.stopPropagation();
+        onSelect(node.id);
+        setPageDragPayload(event.dataTransfer, { kind: "node", id: node.id }, "move");
+      }}
+      onDragEnd={() => setDropPlacement(null)}
+      onDragOver={(event) => {
+        if (!hasPageDragPayload(event.dataTransfer)) return;
+        const { placement } = getNodeDropTarget(event, node);
+        event.preventDefault();
+        event.stopPropagation();
+        setDropPlacement(placement);
+      }}
+      onDragLeave={(event) => {
+        if (dragLeftTarget(event)) setDropPlacement(null);
+      }}
+      onDrop={(event) => {
+        const payload = readPageDragPayload(event.dataTransfer);
+        if (!payload) return;
+        const { target } = getNodeDropTarget(event, node);
+        event.preventDefault();
+        event.stopPropagation();
+        setDropPlacement(null);
+        onDropPayload(payload, target);
+      }}
+      className={`min-w-0 cursor-grab rounded-md border p-2 active:cursor-grabbing ${selected ? "border-neutral-900 ring-1 ring-neutral-900" : "border-neutral-300"} ${dropPlacementClass(dropPlacement)}`}
+    >
       <div className="mb-2 flex min-h-11 items-center justify-between gap-2 px-1">
         <span className="min-w-0 truncate text-xs font-medium text-neutral-800">{definition?.displayName ?? node.type}</span>
         <button
           type="button"
-          onClick={() => onSelect(node.id)}
+          onClick={(event) => {
+            event.stopPropagation();
+            onSelect(node.id);
+          }}
           aria-pressed={selected}
           className="min-h-11 shrink-0 rounded-sm px-2 text-xs font-medium text-neutral-900 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
         >
@@ -169,6 +456,28 @@ function CanvasNode({
         </button>
       </div>
       <WireframePreview componentId={node.type} properties={node.props} />
+      {node.children.length > 0 ? (
+        <div className="mt-3 border-t border-dashed border-neutral-300 pt-3">
+          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-neutral-500">Вложенные элементы</p>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {node.children.map((child) => (
+              <CanvasNode key={child.id} node={child} selectedNodeID={selectedNodeID} onSelect={onSelect} onDropPayload={onDropPayload} />
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {acceptsChildren(node) ? (
+        <div
+          onDragOver={handleInsideDragOver}
+          onDragLeave={(event) => {
+            if (dragLeftTarget(event)) setDropPlacement(null);
+          }}
+          onDrop={handleInsideDrop}
+          className={`mt-3 grid min-h-11 place-items-center rounded border border-dashed px-2 py-2 text-center text-xs ${dropPlacement === "inside" ? "border-neutral-900 bg-neutral-100 text-neutral-950" : "border-neutral-300 text-neutral-600"}`}
+        >
+          Перетащите компонент или слой сюда, чтобы вложить
+        </div>
+      ) : null}
     </article>
   );
 }
@@ -178,6 +487,7 @@ export function HomePage() {
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [page, setPage] = useState<PageDocument | null>(null);
   const [selectedNodeID, setSelectedNodeID] = useState("");
+  const [rootDropActive, setRootDropActive] = useState(false);
   const [isPageListLoading, setIsPageListLoading] = useState(true);
   const [isPageLoading, setIsPageLoading] = useState(Boolean(route.pageID));
   const [isCreatingPage, setIsCreatingPage] = useState(false);
@@ -186,7 +496,13 @@ export function HomePage() {
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const pageRef = useRef<PageDocument | null>(null);
+  const selectedNodeIDRef = useRef("");
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
+
+  function selectNode(nodeID: string) {
+    selectedNodeIDRef.current = nodeID;
+    setSelectedNodeID(nodeID);
+  }
 
   useEffect(() => {
     function handlePopState() {
@@ -220,7 +536,7 @@ export function HomePage() {
     let active = true;
     pageRef.current = null;
     setPage(null);
-    setSelectedNodeID("");
+    selectNode("");
     setError("");
 
     if (!route.valid) {
@@ -243,7 +559,7 @@ export function HomePage() {
         if (!active) return;
         pageRef.current = loadedPage;
         setPage(loadedPage);
-        setSelectedNodeID(loadedPage.nodes[0]?.id ?? "");
+        selectNode(loadedPage.nodes[0]?.id ?? "");
       })
       .catch((cause: unknown) => {
         if (active) setError(cause instanceof Error ? cause.message : "Не удалось открыть страницу");
@@ -274,7 +590,7 @@ export function HomePage() {
       }].sort((left, right) => left.name.localeCompare(right.name)));
       pageRef.current = createdPage;
       setPage(createdPage);
-      setSelectedNodeID("");
+      selectNode("");
       navigateToPage(createdPage.id);
       setAnnouncement(`${createdPage.name} создана`);
     } catch (cause) {
@@ -284,37 +600,24 @@ export function HomePage() {
     }
   }
 
-  function addComponent(componentID: string) {
-    const definition = getComponentDefinition(componentID);
+  function enqueuePageMutation(mutate: PageNodeMutation, noChangeAnnouncement: string) {
     const targetPageID = pageRef.current?.id;
-    if (!definition || !targetPageID) return;
+    if (!targetPageID) return;
 
-    const nodeID = crypto.randomUUID();
-    const nodeProps = createDefaultProps(definition);
-    const selectedBefore = selectedNodeID;
-    const addAndSave = async () => {
+    const saveAndApply = async () => {
       const current = pageRef.current;
       if (!current || current.id !== targetPageID) return;
-      const node: PageNode = {
-        id: nodeID,
-        type: definition.id,
-        props: nodeProps,
-        layout: {
-          x: { value: 0, unit: "%" },
-          y: { value: current.nodes.length * 12, unit: "em" },
-          width: { value: 100, unit: "%" },
-          height: { value: 10, unit: "em" },
-          autoLayout: false,
-        },
-        children: [],
-      };
-      const nextPage: PageDocument = {
-        ...current,
-        nodes: [...current.nodes, node],
-      };
+      const selectedBefore = selectedNodeIDRef.current;
+      const result = mutate(current);
+      if (!result) {
+        setAnnouncement(noChangeAnnouncement);
+        return;
+      }
+
+      const nextPage: PageDocument = { ...current, nodes: result.nodes };
       pageRef.current = nextPage;
       setPage(nextPage);
-      setSelectedNodeID(nodeID);
+      if (result.selectedNodeID !== undefined) selectNode(result.selectedNodeID);
       setIsSaving(true);
       setError("");
       try {
@@ -326,13 +629,13 @@ export function HomePage() {
         setPages((currentPages) => currentPages.map((summary) =>
           summary.id === savedPage.id ? { id: savedPage.id, name: savedPage.name, updatedAt: savedPage.updatedAt } : summary,
         ));
-        setAnnouncement(`${definition.displayName} добавлен и сохранён`);
+        setAnnouncement(result.announcement);
       } catch (cause) {
         if (pageRef.current?.id === targetPageID) {
           pageRef.current = current;
           setPage(current);
-          setSelectedNodeID(
-            selectedBefore && findNode(current.nodes, selectedBefore)
+          selectNode(
+            selectedBefore && findNodeLocation(current.nodes, selectedBefore)
               ? selectedBefore
               : current.nodes[0]?.id ?? "",
           );
@@ -342,10 +645,79 @@ export function HomePage() {
         setIsSaving(false);
       }
     };
-    saveQueue.current = saveQueue.current.then(addAndSave, addAndSave);
+    saveQueue.current = saveQueue.current.then(saveAndApply, saveAndApply);
   }
 
-  const selectedNode = page && selectedNodeID ? findNode(page.nodes, selectedNodeID) : null;
+  function handlePageDrop(payload: PageDragPayload, target: NodeDropTarget) {
+    if (payload.kind === "component") {
+      const definition = getComponentDefinition(payload.id);
+      if (!definition) return;
+      const nodeID = crypto.randomUUID();
+      const node: PageNode = {
+        id: nodeID,
+        type: definition.id,
+        props: createDefaultProps(definition),
+        layout: {
+          width: { value: 100, unit: "%" },
+          height: { value: 10, unit: "em" },
+          autoLayout: false,
+        },
+        children: [],
+      };
+      enqueuePageMutation((current) => {
+        const nodes = insertPageNode(current.nodes, node, target, acceptsChildren);
+        return nodes ? {
+          nodes,
+          selectedNodeID: nodeID,
+          announcement: `${definition.displayName} добавлен и сохранён`,
+        } : null;
+      }, "Компонент не добавлен: это место не принимает вложенные элементы.");
+      return;
+    }
+
+    enqueuePageMutation((current) => {
+      const nodes = movePageNode(current.nodes, payload.id, target, acceptsChildren);
+      return nodes ? { nodes, selectedNodeID: payload.id, announcement: "Элемент перемещён и сохранён" } : null;
+    }, "Перенос не выполнен: выберите другое место.");
+  }
+
+  function addComponent(componentID: string) {
+    handlePageDrop({ kind: "component", id: componentID }, { kind: "root" });
+  }
+
+  function moveNode(nodeID: string, target: NodeDropTarget) {
+    handlePageDrop({ kind: "node", id: nodeID }, target);
+  }
+
+  function deleteNode(nodeID: string) {
+    enqueuePageMutation((current) => {
+      const location = findNodeLocation(current.nodes, nodeID);
+      const nodes = removePageNode(current.nodes, nodeID);
+      if (!location || !nodes) return null;
+      const selectedAfter = location.parentID
+        ?? location.siblings[location.index + 1]?.id
+        ?? location.siblings[location.index - 1]?.id
+        ?? nodes[0]?.id
+        ?? "";
+      return { nodes, selectedNodeID: selectedAfter, announcement: "Элемент и его вложения удалены" };
+    }, "Элемент уже удалён.");
+  }
+
+  function handleCanvasDragOver(event: DragEvent<HTMLElement>) {
+    if (!hasPageDragPayload(event.dataTransfer)) return;
+    event.preventDefault();
+    setRootDropActive(true);
+  }
+
+  function handleCanvasDrop(event: DragEvent<HTMLElement>) {
+    const payload = readPageDragPayload(event.dataTransfer);
+    if (!payload) return;
+    event.preventDefault();
+    setRootDropActive(false);
+    handlePageDrop(payload, { kind: "root" });
+  }
+
+  const selectedNode = page && selectedNodeID ? findNodeLocation(page.nodes, selectedNodeID)?.node ?? null : null;
   const routePageMissingFromList = route.pageID && page && !pages.some((summary) => summary.id === route.pageID);
 
   return (
@@ -403,9 +775,19 @@ export function HomePage() {
               <section aria-labelledby="layers-title">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <h2 id="layers-title" className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-600">Слои</h2>
-                  <span className="text-xs text-neutral-500">{page.nodes.length}</span>
+                  <span className="text-xs text-neutral-500">{countPageNodes(page.nodes)}</span>
                 </div>
-                <LayerTree nodes={page.nodes} selectedNodeID={selectedNodeID} onSelect={setSelectedNodeID} />
+                <LayerTree
+                  nodes={page.nodes}
+                  selectedNodeID={selectedNodeID}
+                  onSelect={selectNode}
+                  onMoveNode={moveNode}
+                  onDropPayload={handlePageDrop}
+                  onDeleteNode={deleteNode}
+                />
+                {selectedNode ? (
+                  <LayerActions nodes={page.nodes} selectedNodeID={selectedNode.id} onMoveNode={moveNode} onDeleteNode={deleteNode} />
+                ) : null}
               </section>
             </div>
           ) : (
@@ -417,7 +799,15 @@ export function HomePage() {
         </aside>
 
         <main className="flex min-h-[22rem] items-start justify-center bg-neutral-100 p-4 sm:p-5 md:p-8">
-          <section aria-labelledby="canvas-title" className="min-h-80 w-full max-w-5xl border border-dashed border-neutral-400 bg-white p-4 sm:p-5 md:p-8">
+          <section
+            aria-labelledby="canvas-title"
+            onDragOver={handleCanvasDragOver}
+            onDragLeave={(event) => {
+              if (dragLeftTarget(event)) setRootDropActive(false);
+            }}
+            onDrop={handleCanvasDrop}
+            className={`min-h-80 w-full max-w-5xl border border-dashed bg-white p-4 sm:p-5 md:p-8 ${rootDropActive ? "border-neutral-950 ring-2 ring-neutral-300" : "border-neutral-400"}`}
+          >
             {isPageLoading ? (
               <div className="grid min-h-64 place-items-center text-sm text-neutral-600" role="status">Загружаем страницу…</div>
             ) : page ? (
@@ -427,19 +817,19 @@ export function HomePage() {
                     <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Холст</p>
                     <h1 id="canvas-title" className="mt-1 truncate text-lg font-semibold tracking-tight">{page.name}</h1>
                   </div>
-                  <span className="shrink-0 text-xs text-neutral-600">{page.nodes.length} элементов</span>
+                  <span className="shrink-0 text-xs text-neutral-600">{countPageNodes(page.nodes)} элементов</span>
                 </div>
                 {page.nodes.length === 0 ? (
                   <div className="grid min-h-64 place-items-center px-4 text-center">
                     <div className="max-w-md">
                       <h2 className="text-xl font-semibold tracking-tight">Пустая страница</h2>
-                      <p className="mt-2 text-sm leading-6 text-neutral-600">Добавьте компонент из каталога слева. Изменения сохраняются в локальный JSON документа.</p>
+                      <p className="mt-2 text-sm leading-6 text-neutral-600">Нажмите компонент в каталоге или перетащите его сюда. Изменения сохраняются в локальный JSON документа.</p>
                     </div>
                   </div>
                 ) : (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                     {page.nodes.map((node) => (
-                      <CanvasNode key={node.id} node={node} selected={selectedNodeID === node.id} onSelect={setSelectedNodeID} />
+                      <CanvasNode key={node.id} node={node} selectedNodeID={selectedNodeID} onSelect={selectNode} onDropPayload={handlePageDrop} />
                     ))}
                   </div>
                 )}
