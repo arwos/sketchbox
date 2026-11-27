@@ -1,0 +1,18 @@
+FROM debian:bookworm-slim
+
+ENV XDG_CONFIG_HOME=/var/lib
+ENV SKETCHBOX_LISTEN_HOST=0.0.0.0
+
+RUN mkdir -p /var/lib/sketchbox && chown 10001:10001 /var/lib/sketchbox
+
+COPY --chown=10001:10001 sketchbox /usr/local/bin/sketchbox
+COPY internal/webui/assets/dist/ /usr/share/sketchbox/assets/
+COPY internal/services/documents/migrations/ /usr/share/sketchbox/migrations/sqlite/
+COPY README.md /usr/share/doc/sketchbox/README.md
+COPY config/config.example.unic /usr/share/doc/sketchbox/config.example.unic
+
+USER 10001:10001
+VOLUME ["/var/lib/sketchbox"]
+EXPOSE 8080/tcp
+STOPSIGNAL SIGINT
+ENTRYPOINT ["/usr/local/bin/sketchbox"]

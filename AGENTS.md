@@ -25,3 +25,10 @@
 - `make deb` теперь собирает полный frontend/backend build и amd64 Debian-пакет через `deb-builder`; для этого нужны `dpkg-deb` и `deb-builder` v1.2.0.
 - В managed workspace полный target останавливается на `pnpm install --frozen-lockfile` с `ERR_PNPM_STORE_DIR_OPEN_OPERATION_LOCK` из-за read-only store lock. Frontend build и catalog export проходят отдельно; после них проверен packaging stage через `make -o frontend-build deb`.
 - Проверка пакета подтверждает payload и метаданные, но не заменяет установку и запуск в disposable Debian-среде; runtime acceptance ещё не выполнялась.
+
+## Проверка F06-T03 — Podman
+
+- Сначала `make build`, затем `podman build -f deploy/image/Containerfile -t localhost/sketchbox:local .`; Containerfile копирует готовый binary и собранные ресурсы.
+- Проверенная Compose-команда: из `deploy` выполнить `podman-compose -f compose.yaml config`, затем `podman-compose -f compose.yaml up -d`; остановка — `podman-compose -f compose.yaml down`. `down` сохраняет именованный volume; `down --volumes` удаляет данные.
+- Compose использует rootless `pasta`, порт хоста привязывается к loopback, данные приложения хранятся в `/var/lib/sketchbox`. Host override `SKETCHBOX_LISTEN_HOST=0.0.0.0` предназначен для контейнера; backend игнорирует другие значения и остаётся на `127.0.0.1` по умолчанию.
+- Runtime проверка F06-T03 прошла на Linux с Podman 5.4.2 и podman-compose 1.3.0. В managed workspace потребовались временные каталоги Podman runtime/storage; для обычной настройки использовать provider по выбору пользователя и учитывать, что `podman compose` передаёт вызов установленному внешнему Compose provider.

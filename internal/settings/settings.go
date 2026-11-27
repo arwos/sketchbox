@@ -14,6 +14,11 @@ import (
 
 const defaultPort uint16 = 8080
 
+const (
+	defaultListenHost      = "127.0.0.1"
+	containerListenHostEnv = "SKETCHBOX_LISTEN_HOST"
+)
+
 type Settings struct {
 	Port       uint16 `unic:"port,default=8080"`
 	MCPEnabled bool   `unic:"mcp_enabled"`
@@ -55,5 +60,11 @@ func Load(path string) (Settings, error) {
 }
 
 func (configuration Settings) HTTPAddress() string {
-	return net.JoinHostPort("127.0.0.1", strconv.FormatUint(uint64(configuration.Port), 10))
+	listenHost := defaultListenHost
+	// Compose sets this override inside the container; its published host port
+	// is separately constrained to loopback in deploy/compose.yaml.
+	if os.Getenv(containerListenHostEnv) == "0.0.0.0" {
+		listenHost = "0.0.0.0"
+	}
+	return net.JoinHostPort(listenHost, strconv.FormatUint(uint64(configuration.Port), 10))
 }

@@ -1,0 +1,24 @@
+services:
+  sketchbox:
+    image: localhost/sketchbox:local
+    build:
+      context: ..
+      dockerfile: deploy/image/Containerfile
+    network_mode: pasta
+    ports:
+      - "127.0.0.1:${SKETCHBOX_HOST_PORT:-8080}:8080"
+    environment:
+      XDG_CONFIG_HOME: /var/lib
+      SKETCHBOX_LISTEN_HOST: 0.0.0.0
+    volumes:
+      - sketchbox-data:/var/lib/sketchbox
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=16m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  sketchbox-data:

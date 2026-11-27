@@ -29,6 +29,24 @@ make deb
 - `make run` собирает frontend и запускает сервис из исходников в foreground. Остановка — `Ctrl+C`.
 - `make deb` собирает `.deb` для нативной Linux amd64 и складывает его в `dist/deb/s/sketchbox/`. Пакет содержит бинарник, Vite assets, SQL migrations, README и безопасный пример конфигурации; runtime использует ресурсы, встроенные в бинарник.
 
+## Запуск через Podman
+
+Соберите frontend и бинарник, затем образ:
+
+```sh
+make build
+podman build -f deploy/image/Containerfile -t localhost/sketchbox:local .
+```
+
+Запустите Compose из каталога `deploy` с установленным `podman-compose`:
+
+```sh
+cd deploy
+podman-compose -f compose.yaml up -d
+```
+
+Редактор будет доступен по адресу <http://127.0.0.1:8080>. Можно выбрать другой локальный порт через `SKETCHBOX_HOST_PORT=18080 podman-compose -f compose.yaml up -d`. Compose публикует порт только на `127.0.0.1`; документы и конфигурация контейнера находятся в именованном volume `sketchbox-data`, смонтированном в `/var/lib/sketchbox`. Остановка `podman-compose -f compose.yaml down` сохраняет volume.
+
 После `make build` запустите `./sketchbox` (на Windows — `sketchbox.exe`) и откройте <http://127.0.0.1:8080>.
 
 Экспортируйте сохранённую страницу в отдельный JSON-файл по её ID:
