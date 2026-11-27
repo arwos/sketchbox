@@ -10,3 +10,11 @@
 ## Команды и результаты
 
 Проверки не запускались; реализация не начата. Команды проверки определяются вместе с разрешённым toolchain в F01.
+
+## F03-T01 — официальный каталог и метаданные
+
+- PASS `rg -c '^    id: "' web/src/entities/component-catalog/model/catalog.ts` — 66 записей; IDs сверены с текущим разделом All Components: https://ui.shadcn.com/docs/components.
+- PASS `pnpm --dir web run build` — TypeScript проверка и Vite production build завершились с кодом 0.
+- PASS `pnpm --dir web run lint` — Oxlint завершился с кодом 0.
+- PASS `git diff --check` — whitespace/conflict check.
+- NOT RUN — runtime/UI проверка отображения списка и работы properties. UI-палитра и renderer относятся к F03-T02/T03. Автоматизированные тесты не добавлялись и не запускались.
