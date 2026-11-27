@@ -5,6 +5,7 @@ go 1.26.11
 require (
 	go.osspkg.com/unic v1.0.2
 	go.osspkg.com/validate v0.2.1
+	golang.org/x/sys v0.50.0
 )
 
 require go.osspkg.com/bb v1.0.1 // indirect

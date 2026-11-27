@@ -23,3 +23,13 @@
 - JSON сериализуется через `Page` и `json.Marshal`; `UnmarshalPage` и `Page.UnmarshalJSON` проверяют версию до полной загрузки, затем отклоняют неизвестные поля, хвостовые данные и нарушения модели. Неподдерживаемая версия возвращает `*UnsupportedSchemaVersionError`.
 - Реализация использует `go.osspkg.com/validate v0.2.1`; текущая документация подтверждает callback API, пользовательские правила и регистрацию правил: https://pkg.go.dev/go.osspkg.com/validate.
 - F02-T01 намеренно не добавляет сохранение на диск, автосохранение, SQLite или экспорт — это последующие задачи F02.
+
+## Реализация F02-T02
+
+- Папка по умолчанию: `os.UserConfigDir()/sketchbox/pages`. На Linux используется XDG config directory (или `~/.config`), на macOS — `~/Library/Application Support`, на Windows — `%AppData%`; это поведение документировано в https://pkg.go.dev/os#UserConfigDir. `NewStore(dataDirectory)` оставляет возможность открыть отдельный каталог workspace из кода.
+- Имя файла — SHA-256 от page ID с расширением `.json`. Содержимое хранит исходный ID, а `Load` и `Recover` сверяют его с именем/запрошенным ID; внешний ID не становится путём файла.
+- `Save` синхронно коммитит каждый переданный документ: новая страница получает revision 1 и обе даты, существующая требует ожидаемую revision, сохраняет `createdAt`, увеличивает revision и монотонно обновляет `updatedAt`. Конфликт revision отклоняется до записи.
+- Перед заменой документ валидируется и кодируется; размер ограничен 64 MiB. Временный файл создаётся рядом с целевым, имеет приватные права, полностью записывается, `Sync`-ается и закрывается. Linux/macOS используют `os.Rename` и sync каталога; Windows использует разрешённую `golang.org/x/sys v0.50.0` функцию `MoveFileEx` с `MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH`. См. [документацию Go Rename](https://pkg.go.dev/os#Rename), [x/sys/windows](https://pkg.go.dev/golang.org/x/sys/windows#MoveFileEx) и [Microsoft MoveFileExW](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-movefileexw).
+- До шага замены сбой записи/синхронизации временного файла оставляет предыдущий JSON на месте. `NewStore` перечитывает и валидирует все JSON-файлы при открытии, `Recover` возвращает весь набор для восстановления состояния/производного индекса; повреждённый документ возвращает ошибку и не удаляется молча. Незавершённые скрытые `.tmp`-файлы игнорируются при восстановлении.
+- Store сериализует изменения между горутинами одного экземпляра. Несколько независимо запущенных процессов с одним data directory не координируются; это вне согласованного однопроцессного workspace.
+- `NewStore` допускает файлы до 64 MiB, одинаково ограничивая запись и чтение. Это стартовый предел для локальных wireframe-документов.

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"go.osspkg.com/validate"
 )
@@ -142,6 +143,8 @@ func getValidator() (*validate.Validator, error) {
 			validate.Rule{Name: "revision", Handle: validate.HandlerFunc(validateRevision)},
 			validate.Rule{Name: "timestamp", Handle: validate.HandlerFunc(validateTimestamp)},
 			validate.Rule{Name: "timestamp-order", Handle: validate.HandlerFunc(validateTimestampOrder)},
+			validate.Rule{Name: "revision-update", Handle: validate.HandlerFunc(validateRevisionUpdate)},
+			validate.Rule{Name: "document-size", Handle: validate.HandlerFunc(validateDocumentSize)},
 			validate.Rule{Name: "node", Handle: validate.HandlerFunc(func(ctx context.Context, value any, opts ...any) error {
 				input, ok := value.(nodeValidation)
 				if !ok {
@@ -237,6 +240,9 @@ func validateNonblankString(_ context.Context, value any, _ ...any) error {
 	text, ok := value.(string)
 	if !ok {
 		return fmt.Errorf("expected string, got %T", value)
+	}
+	if !utf8.ValidString(text) {
+		return errors.New("must be valid UTF-8")
 	}
 	if text == "" || text != strings.TrimSpace(text) {
 		return errors.New("must be non-empty and have no surrounding whitespace")
@@ -340,10 +346,13 @@ func validateProps(_ context.Context, value any, _ ...any) error {
 		return fmt.Errorf("expected JSON properties object, got %T", value)
 	}
 	for key, raw := range props {
+		if !utf8.ValidString(key) {
+			return errors.New("property names must be valid UTF-8")
+		}
 		if key == "" || key != strings.TrimSpace(key) {
 			return errors.New("property names must be non-empty and have no surrounding whitespace")
 		}
-		if !json.Valid(raw) {
+		if !utf8.Valid(raw) || !json.Valid(raw) {
 			return fmt.Errorf("property %q is not valid JSON", key)
 		}
 	}

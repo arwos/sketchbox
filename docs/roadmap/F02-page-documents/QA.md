@@ -17,6 +17,18 @@
 - NOT RUN — поведенческие проверки round-trip, вложенности, невалидного layout и неподдерживаемой версии. Автоматизированные тесты не добавлялись и не запускались.
 - Ограничение окружения: Go сообщил, что не может обновить stat cache в read-only `/home/user/.gvm/.cache/pkg/cache/download`; команды `go vet` и `go build` при этом завершились с кодом 0.
 
+## F02-T02 — JSON-хранилище
+
+- PASS `gofmt -w internal/services/documents/model.go internal/services/documents/store.go internal/services/documents/replace_unix.go internal/services/documents/replace_windows.go` — форматирование применено.
+- PASS `go mod tidy` — зависимости согласованы, `golang.org/x/sys v0.50.0` записана как разрешённая прямая зависимость для Windows replace API.
+- PASS `go vet ./... && go build ./...` — exit code 0 на Linux.
+- PASS `GOOS=windows GOARCH=amd64 go build ./...` — Windows-код с `MoveFileEx` компилируется.
+- PASS `GOOS=darwin GOARCH=amd64 go build ./...` и `GOOS=darwin GOARCH=arm64 go build ./...` — macOS-варианты компилируются.
+- PASS `git diff --check` — whitespace/conflict check.
+- NOT RUN — автоматические проверки Create/Update/Load, revision conflict, restart recovery, file-size limit и сохранения старой версии при ошибке записи. Автоматизированные тесты не добавлялись и не запускались.
+- NOT RUN — native runtime проверки на macOS и Windows. Кросс-сборка подтверждает только компиляцию платформенных файлов.
+- Ограничение окружения: Go сообщал о невозможности обновить stat cache в read-only `/home/user/.gvm/.cache/pkg/cache/download`; все перечисленные build/vet команды завершились с кодом 0.
+
 ## Остальные сценарии F02
 
 Автосохранение, восстановление после перезапуска, SQLite, атомарная запись, экспорт и связанные с ними проверки относятся к F02-T02–T04 и не выполнялись в F02-T01.

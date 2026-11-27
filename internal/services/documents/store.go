@@ -1,0 +1,292 @@
+package documents
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"sort"
+	"sync"
+	"time"
+)
+
+const (
+	pagesDirectoryName       = "pages"
+	maximumPageDocumentBytes = 64 << 20
+)
+
+var ErrRevisionConflict = errors.New("page revision conflict")
+
+// Store persists page documents as the source of truth. Each Save commits one
+// complete document before returning; callers should use the returned revision
+// for the next update.
+type Store struct {
+	directory string
+	mu        sync.RWMutex
+}
+
+// DefaultDataDir returns the Sketchbox data root under the current user's
+// platform-specific configuration directory.
+func DefaultDataDir() (string, error) {
+	configDirectory, err := os.UserConfigDir()
+	if err != nil {
+		return "", fmt.Errorf("resolve Sketchbox data directory: %w", err)
+	}
+	return filepath.Join(configDirectory, "sketchbox"), nil
+}
+
+// OpenDefaultStore opens the page store under DefaultDataDir.
+func OpenDefaultStore() (*Store, error) {
+	directory, err := DefaultDataDir()
+	if err != nil {
+		return nil, err
+	}
+	return NewStore(directory)
+}
+
+// NewStore opens the pages directory inside dataDirectory, creating it if
+// needed. Passing a directory is useful to callers that manage multiple
+// isolated Sketchbox workspaces.
+func NewStore(dataDirectory string) (*Store, error) {
+	if dataDirectory == "" {
+		return nil, errors.New("Sketchbox data directory is required")
+	}
+	absoluteDirectory, err := filepath.Abs(dataDirectory)
+	if err != nil {
+		return nil, fmt.Errorf("resolve Sketchbox data directory %q: %w", dataDirectory, err)
+	}
+	pagesDirectory := filepath.Join(absoluteDirectory, pagesDirectoryName)
+	if err := os.MkdirAll(pagesDirectory, 0o700); err != nil {
+		return nil, fmt.Errorf("create Sketchbox pages directory %q: %w", pagesDirectory, err)
+	}
+	store := &Store{directory: pagesDirectory}
+	if _, err := store.Recover(); err != nil {
+		return nil, fmt.Errorf("recover Sketchbox pages: %w", err)
+	}
+	return store, nil
+}
+
+// Directory returns the directory that contains page JSON documents.
+func (s *Store) Directory() string {
+	return s.directory
+}
+
+// Save creates or updates a page atomically. For a new page, the store assigns
+// revision 1 and initial timestamps. For an existing page, page.Revision must
+// match the stored revision; the store then increments it and updates UpdatedAt.
+func (s *Store) Save(page Page) (Page, error) {
+	if s == nil {
+		return Page{}, errors.New("page store is nil")
+	}
+	v, err := getValidator()
+	if err != nil {
+		return Page{}, fmt.Errorf("initialize document validator: %w", err)
+	}
+	if err := require(context.Background(), v, "nonblank-string", page.ID, "id"); err != nil {
+		return Page{}, err
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	path := s.pagePath(page.ID)
+	stored, err := readPage(path)
+	if err == nil {
+		if stored.ID != page.ID {
+			return Page{}, fmt.Errorf("page ID hash collision for %q", page.ID)
+		}
+		if err := require(context.Background(), v, "revision-update", revisionUpdateValidation{expected: page.Revision, stored: stored.Revision}, "revision"); err != nil {
+			return Page{}, err
+		}
+		page.Revision = stored.Revision + 1
+		page.CreatedAt = stored.CreatedAt
+		page.UpdatedAt = nextTimestamp(stored.UpdatedAt)
+	} else if errors.Is(err, os.ErrNotExist) {
+		page.Revision = 1
+		page.CreatedAt = time.Now().UTC()
+		page.UpdatedAt = page.CreatedAt
+	} else {
+		return Page{}, fmt.Errorf("read existing page before save: %w", err)
+	}
+
+	encoded, err := json.MarshalIndent(page, "", "  ")
+	if err != nil {
+		return Page{}, fmt.Errorf("encode page %q: %w", page.ID, err)
+	}
+	encoded = append(encoded, '\n')
+	if err := require(context.Background(), v, "document-size", len(encoded), "page JSON"); err != nil {
+		return Page{}, err
+	}
+	if err := writeAtomic(path, encoded); err != nil {
+		return Page{}, fmt.Errorf("save page %q: %w", page.ID, err)
+	}
+	return page, nil
+}
+
+// Load reads a page by its stable ID.
+func (s *Store) Load(id string) (Page, error) {
+	if s == nil {
+		return Page{}, errors.New("page store is nil")
+	}
+	v, err := getValidator()
+	if err != nil {
+		return Page{}, fmt.Errorf("initialize document validator: %w", err)
+	}
+	if err := require(context.Background(), v, "nonblank-string", id, "id"); err != nil {
+		return Page{}, err
+	}
+
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	path := s.pagePath(id)
+	page, err := readPage(path)
+	if err != nil {
+		return Page{}, fmt.Errorf("load page %q: %w", id, err)
+	}
+	if page.ID != id {
+		return Page{}, fmt.Errorf("page ID hash collision for %q", id)
+	}
+	return page, nil
+}
+
+// Recover loads every saved page so the application can rebuild its in-memory
+// state or derived indexes after a restart. A malformed document is returned
+// as an error with its path; it is never silently discarded.
+func (s *Store) Recover() ([]Page, error) {
+	if s == nil {
+		return nil, errors.New("page store is nil")
+	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	entries, err := os.ReadDir(s.directory)
+	if err != nil {
+		return nil, fmt.Errorf("read Sketchbox pages directory %q: %w", s.directory, err)
+	}
+	pages := make([]Page, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".json" {
+			continue
+		}
+		path := filepath.Join(s.directory, entry.Name())
+		page, err := readPage(path)
+		if err != nil {
+			return nil, fmt.Errorf("recover page from %q: %w", path, err)
+		}
+		if entry.Name() != pageFilename(page.ID) {
+			return nil, fmt.Errorf("recover page from %q: filename does not match its page ID", path)
+		}
+		pages = append(pages, page)
+	}
+	sort.Slice(pages, func(i, j int) bool { return pages[i].ID < pages[j].ID })
+	return pages, nil
+}
+
+func (s *Store) pagePath(id string) string {
+	return filepath.Join(s.directory, pageFilename(id))
+}
+
+func pageFilename(id string) string {
+	digest := sha256.Sum256([]byte(id))
+	return hex.EncodeToString(digest[:]) + ".json"
+}
+
+func readPage(path string) (Page, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return Page{}, err
+	}
+	defer file.Close()
+
+	data, err := io.ReadAll(io.LimitReader(file, maximumPageDocumentBytes+1))
+	if err != nil {
+		return Page{}, fmt.Errorf("read page JSON: %w", err)
+	}
+	v, err := getValidator()
+	if err != nil {
+		return Page{}, fmt.Errorf("initialize document validator: %w", err)
+	}
+	if err := require(context.Background(), v, "document-size", len(data), "page JSON"); err != nil {
+		return Page{}, err
+	}
+	page, err := UnmarshalPage(data)
+	if err != nil {
+		return Page{}, fmt.Errorf("decode page JSON: %w", err)
+	}
+	return page, nil
+}
+
+func nextTimestamp(previous time.Time) time.Time {
+	now := time.Now().UTC()
+	if !now.After(previous) {
+		return previous.Add(time.Nanosecond)
+	}
+	return now
+}
+
+type revisionUpdateValidation struct {
+	expected uint64
+	stored   uint64
+}
+
+func validateRevisionUpdate(_ context.Context, value any, _ ...any) error {
+	input, ok := value.(revisionUpdateValidation)
+	if !ok {
+		return fmt.Errorf("expected revision update input, got %T", value)
+	}
+	if input.expected != input.stored {
+		return fmt.Errorf("%w: stored revision is %d, received %d", ErrRevisionConflict, input.stored, input.expected)
+	}
+	if input.stored == ^uint64(0) {
+		return errors.New("page revision cannot be incremented")
+	}
+	return nil
+}
+
+func validateDocumentSize(_ context.Context, value any, _ ...any) error {
+	size, ok := value.(int)
+	if !ok {
+		return fmt.Errorf("expected document byte size, got %T", value)
+	}
+	if size < 0 {
+		return errors.New("page JSON byte size must not be negative")
+	}
+	if size > maximumPageDocumentBytes {
+		return fmt.Errorf("page JSON exceeds %d bytes", maximumPageDocumentBytes)
+	}
+	return nil
+}
+
+func writeAtomic(path string, data []byte) error {
+	directory := filepath.Dir(path)
+	temporary, err := os.CreateTemp(directory, ".page-*.tmp")
+	if err != nil {
+		return fmt.Errorf("create temporary page file: %w", err)
+	}
+	temporaryPath := temporary.Name()
+	defer os.Remove(temporaryPath)
+
+	if _, err := temporary.Write(data); err != nil {
+		_ = temporary.Close()
+		return fmt.Errorf("write temporary page file: %w", err)
+	}
+	if err := temporary.Sync(); err != nil {
+		_ = temporary.Close()
+		return fmt.Errorf("sync temporary page file: %w", err)
+	}
+	if err := temporary.Close(); err != nil {
+		return fmt.Errorf("close temporary page file: %w", err)
+	}
+	if err := replaceFile(temporaryPath, path); err != nil {
+		return fmt.Errorf("replace page file: %w", err)
+	}
+	if err := syncDirectory(directory); err != nil {
+		return fmt.Errorf("sync pages directory: %w", err)
+	}
+	return nil
+}
