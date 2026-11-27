@@ -50,34 +50,8 @@ function readPageRoute(): PageRoute {
   }
 }
 
-const additionalContainerTypes = new Set([
-  "alert-dialog",
-  "button-group",
-  "command",
-  "context-menu",
-  "dialog",
-  "drawer",
-  "dropdown-menu",
-  "field",
-  "hover-card",
-  "input-group",
-  "menubar",
-  "message-scroller",
-  "navigation-menu",
-  "popover",
-  "radio-group",
-  "select",
-  "sheet",
-  "sidebar",
-  "table",
-  "tabs",
-  "toggle-group",
-  "tooltip",
-]);
-
 function acceptsChildren(node: PageNode): boolean {
-  const definition = getComponentDefinition(node.type);
-  return (definition?.category === "layout" && node.type !== "separator") || additionalContainerTypes.has(node.type);
+  return getComponentDefinition(node.type)?.acceptsChildren ?? false;
 }
 
 type DropPlacement = "before" | "inside" | "after";

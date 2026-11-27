@@ -44,6 +44,7 @@ export interface ComponentDefinition {
   id: string;
   displayName: string;
   category: ComponentCategoryID;
+  acceptsChildren: boolean;
   properties: readonly ComponentProperty[];
 }
 
@@ -114,7 +115,7 @@ export const componentCategories: readonly ComponentCategory[] = [
   { id: "text-media", displayName: "Text & Media" },
 ];
 
-export const componentCatalog: readonly ComponentDefinition[] = [
+const catalogDefinitions: readonly Omit<ComponentDefinition, "acceptsChildren">[] = [
   {
     id: "accordion",
     displayName: "Accordion",
@@ -688,6 +689,37 @@ export const componentCatalog: readonly ComponentDefinition[] = [
     ],
   },
 ];
+
+const additionalContainerTypeIDs: ReadonlySet<string> = new Set([
+  "alert-dialog",
+  "button-group",
+  "command",
+  "context-menu",
+  "dialog",
+  "drawer",
+  "dropdown-menu",
+  "field",
+  "hover-card",
+  "input-group",
+  "menubar",
+  "message-scroller",
+  "navigation-menu",
+  "popover",
+  "radio-group",
+  "select",
+  "sheet",
+  "sidebar",
+  "table",
+  "tabs",
+  "toggle-group",
+  "tooltip",
+]);
+
+export const componentCatalog: readonly ComponentDefinition[] = catalogDefinitions.map((definition) => ({
+  ...definition,
+  acceptsChildren:
+    (definition.category === "layout" && definition.id !== "separator") || additionalContainerTypeIDs.has(definition.id),
+}));
 
 export function getComponentDefinition(id: string): ComponentDefinition | undefined {
   return componentCatalog.find((component) => component.id === id);

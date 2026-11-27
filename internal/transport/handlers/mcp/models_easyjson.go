@@ -17,7 +17,129 @@ var (
 	_ easyjson.Marshaler
 )
 
-func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp(in *jlexer.Lexer, out *pageSummary) {
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp(in *jlexer.Lexer, out *propertyInput) {
+	isTopLevel := in.IsStart()
+	if in.IsNull() {
+		if isTopLevel {
+			in.Consumed()
+		}
+		in.Skip()
+		return
+	}
+	in.Delim('{')
+	for !in.IsDelim('}') {
+		key := in.UnsafeFieldName(false)
+		in.WantColon()
+		switch key {
+		case "key":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.Key = string(in.String())
+			}
+		case "stringValue":
+			if in.IsNull() {
+				in.Skip()
+				out.StringValue = nil
+			} else {
+				if out.StringValue == nil {
+					out.StringValue = new(string)
+				}
+				if in.IsNull() {
+					in.Skip()
+				} else {
+					*out.StringValue = string(in.String())
+				}
+			}
+		case "numberValue":
+			if in.IsNull() {
+				in.Skip()
+				out.NumberValue = nil
+			} else {
+				if out.NumberValue == nil {
+					out.NumberValue = new(float64)
+				}
+				if in.IsNull() {
+					in.Skip()
+				} else {
+					*out.NumberValue = float64(in.Float64())
+				}
+			}
+		case "booleanValue":
+			if in.IsNull() {
+				in.Skip()
+				out.BooleanValue = nil
+			} else {
+				if out.BooleanValue == nil {
+					out.BooleanValue = new(bool)
+				}
+				if in.IsNull() {
+					in.Skip()
+				} else {
+					*out.BooleanValue = bool(in.Bool())
+				}
+			}
+		default:
+			in.SkipRecursive()
+		}
+		in.WantComma()
+	}
+	in.Delim('}')
+	if isTopLevel {
+		in.Consumed()
+	}
+}
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp(out *jwriter.Writer, in propertyInput) {
+	out.RawByte('{')
+	first := true
+	_ = first
+	{
+		const prefix string = ",\"key\":"
+		out.RawString(prefix[1:])
+		out.String(string(in.Key))
+	}
+	if in.StringValue != nil {
+		const prefix string = ",\"stringValue\":"
+		out.RawString(prefix)
+		out.String(string(*in.StringValue))
+	}
+	if in.NumberValue != nil {
+		const prefix string = ",\"numberValue\":"
+		out.RawString(prefix)
+		out.Float64(float64(*in.NumberValue))
+	}
+	if in.BooleanValue != nil {
+		const prefix string = ",\"booleanValue\":"
+		out.RawString(prefix)
+		out.Bool(bool(*in.BooleanValue))
+	}
+	out.RawByte('}')
+}
+
+// MarshalJSON supports json.Marshaler interface
+func (v propertyInput) MarshalJSON() ([]byte, error) {
+	w := jwriter.Writer{}
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp(&w, v)
+	return w.Buffer.BuildBytes(), w.Error
+}
+
+// MarshalEasyJSON supports easyjson.Marshaler interface
+func (v propertyInput) MarshalEasyJSON(w *jwriter.Writer) {
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp(w, v)
+}
+
+// UnmarshalJSON supports json.Unmarshaler interface
+func (v *propertyInput) UnmarshalJSON(data []byte) error {
+	r := jlexer.Lexer{Data: data}
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp(&r, v)
+	return r.Error()
+}
+
+// UnmarshalEasyJSON supports easyjson.Unmarshaler interface
+func (v *propertyInput) UnmarshalEasyJSON(l *jlexer.Lexer) {
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp(l, v)
+}
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp1(in *jlexer.Lexer, out *pageSummary) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -59,7 +181,7 @@ func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp(i
 		in.Consumed()
 	}
 }
-func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp(out *jwriter.Writer, in pageSummary) {
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp1(out *jwriter.Writer, in pageSummary) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -84,27 +206,445 @@ func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp(o
 // MarshalJSON supports json.Marshaler interface
 func (v pageSummary) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp(&w, v)
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp1(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v pageSummary) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp(w, v)
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp1(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *pageSummary) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp(&r, v)
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp1(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *pageSummary) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp(l, v)
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp1(l, v)
 }
-func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp1(in *jlexer.Lexer, out *listPagesOutput) {
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp2(in *jlexer.Lexer, out *mutationOperationInput) {
+	isTopLevel := in.IsStart()
+	if in.IsNull() {
+		if isTopLevel {
+			in.Consumed()
+		}
+		in.Skip()
+		return
+	}
+	in.Delim('{')
+	for !in.IsDelim('}') {
+		key := in.UnsafeFieldName(false)
+		in.WantColon()
+		switch key {
+		case "operation":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.Operation = string(in.String())
+			}
+		case "nodeId":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.NodeID = string(in.String())
+			}
+		case "componentType":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.ComponentType = string(in.String())
+			}
+		case "parentId":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.ParentID = string(in.String())
+			}
+		case "index":
+			if in.IsNull() {
+				in.Skip()
+				out.Index = nil
+			} else {
+				if out.Index == nil {
+					out.Index = new(int)
+				}
+				if in.IsNull() {
+					in.Skip()
+				} else {
+					*out.Index = int(in.Int())
+				}
+			}
+		case "properties":
+			if in.IsNull() {
+				in.Skip()
+				out.Properties = nil
+			} else {
+				in.Delim('[')
+				if out.Properties == nil {
+					if !in.IsDelim(']') {
+						out.Properties = make([]propertyInput, 0, 1)
+					} else {
+						out.Properties = []propertyInput{}
+					}
+				} else {
+					out.Properties = (out.Properties)[:0]
+				}
+				for !in.IsDelim(']') {
+					var v1 propertyInput
+					if in.IsNull() {
+						in.Skip()
+					} else {
+						(v1).UnmarshalEasyJSON(in)
+					}
+					out.Properties = append(out.Properties, v1)
+					in.WantComma()
+				}
+				in.Delim(']')
+			}
+		case "layout":
+			if in.IsNull() {
+				in.Skip()
+				out.Layout = nil
+			} else {
+				if out.Layout == nil {
+					out.Layout = new(layoutInput)
+				}
+				if in.IsNull() {
+					in.Skip()
+				} else {
+					(*out.Layout).UnmarshalEasyJSON(in)
+				}
+			}
+		default:
+			in.SkipRecursive()
+		}
+		in.WantComma()
+	}
+	in.Delim('}')
+	if isTopLevel {
+		in.Consumed()
+	}
+}
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp2(out *jwriter.Writer, in mutationOperationInput) {
+	out.RawByte('{')
+	first := true
+	_ = first
+	{
+		const prefix string = ",\"operation\":"
+		out.RawString(prefix[1:])
+		out.String(string(in.Operation))
+	}
+	if in.NodeID != "" {
+		const prefix string = ",\"nodeId\":"
+		out.RawString(prefix)
+		out.String(string(in.NodeID))
+	}
+	if in.ComponentType != "" {
+		const prefix string = ",\"componentType\":"
+		out.RawString(prefix)
+		out.String(string(in.ComponentType))
+	}
+	if in.ParentID != "" {
+		const prefix string = ",\"parentId\":"
+		out.RawString(prefix)
+		out.String(string(in.ParentID))
+	}
+	if in.Index != nil {
+		const prefix string = ",\"index\":"
+		out.RawString(prefix)
+		out.Int(int(*in.Index))
+	}
+	if len(in.Properties) != 0 {
+		const prefix string = ",\"properties\":"
+		out.RawString(prefix)
+		{
+			out.RawByte('[')
+			for v2, v3 := range in.Properties {
+				if v2 > 0 {
+					out.RawByte(',')
+				}
+				(v3).MarshalEasyJSON(out)
+			}
+			out.RawByte(']')
+		}
+	}
+	if in.Layout != nil {
+		const prefix string = ",\"layout\":"
+		out.RawString(prefix)
+		(*in.Layout).MarshalEasyJSON(out)
+	}
+	out.RawByte('}')
+}
+
+// MarshalJSON supports json.Marshaler interface
+func (v mutationOperationInput) MarshalJSON() ([]byte, error) {
+	w := jwriter.Writer{}
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp2(&w, v)
+	return w.Buffer.BuildBytes(), w.Error
+}
+
+// MarshalEasyJSON supports easyjson.Marshaler interface
+func (v mutationOperationInput) MarshalEasyJSON(w *jwriter.Writer) {
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp2(w, v)
+}
+
+// UnmarshalJSON supports json.Unmarshaler interface
+func (v *mutationOperationInput) UnmarshalJSON(data []byte) error {
+	r := jlexer.Lexer{Data: data}
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp2(&r, v)
+	return r.Error()
+}
+
+// UnmarshalEasyJSON supports easyjson.Unmarshaler interface
+func (v *mutationOperationInput) UnmarshalEasyJSON(l *jlexer.Lexer) {
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp2(l, v)
+}
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp3(in *jlexer.Lexer, out *mutatePageOutput) {
+	isTopLevel := in.IsStart()
+	if in.IsNull() {
+		if isTopLevel {
+			in.Consumed()
+		}
+		in.Skip()
+		return
+	}
+	in.Delim('{')
+	for !in.IsDelim('}') {
+		key := in.UnsafeFieldName(false)
+		in.WantColon()
+		switch key {
+		case "success":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.Success = bool(in.Bool())
+			}
+		case "page":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				if data := in.Raw(); in.Ok() {
+					in.AddError((out.Page).UnmarshalJSON(data))
+				}
+			}
+		case "currentRevision":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.CurrentRevision = uint64(in.Uint64())
+			}
+		case "conflict":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.Conflict = bool(in.Bool())
+			}
+		case "indexStale":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.IndexStale = bool(in.Bool())
+			}
+		case "error":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.Error = string(in.String())
+			}
+		default:
+			in.SkipRecursive()
+		}
+		in.WantComma()
+	}
+	in.Delim('}')
+	if isTopLevel {
+		in.Consumed()
+	}
+}
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp3(out *jwriter.Writer, in mutatePageOutput) {
+	out.RawByte('{')
+	first := true
+	_ = first
+	{
+		const prefix string = ",\"success\":"
+		out.RawString(prefix[1:])
+		out.Bool(bool(in.Success))
+	}
+	if len(in.Page) != 0 {
+		const prefix string = ",\"page\":"
+		out.RawString(prefix)
+		out.Raw((in.Page).MarshalJSON())
+	}
+	if in.CurrentRevision != 0 {
+		const prefix string = ",\"currentRevision\":"
+		out.RawString(prefix)
+		out.Uint64(uint64(in.CurrentRevision))
+	}
+	if in.Conflict {
+		const prefix string = ",\"conflict\":"
+		out.RawString(prefix)
+		out.Bool(bool(in.Conflict))
+	}
+	if in.IndexStale {
+		const prefix string = ",\"indexStale\":"
+		out.RawString(prefix)
+		out.Bool(bool(in.IndexStale))
+	}
+	if in.Error != "" {
+		const prefix string = ",\"error\":"
+		out.RawString(prefix)
+		out.String(string(in.Error))
+	}
+	out.RawByte('}')
+}
+
+// MarshalJSON supports json.Marshaler interface
+func (v mutatePageOutput) MarshalJSON() ([]byte, error) {
+	w := jwriter.Writer{}
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp3(&w, v)
+	return w.Buffer.BuildBytes(), w.Error
+}
+
+// MarshalEasyJSON supports easyjson.Marshaler interface
+func (v mutatePageOutput) MarshalEasyJSON(w *jwriter.Writer) {
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp3(w, v)
+}
+
+// UnmarshalJSON supports json.Unmarshaler interface
+func (v *mutatePageOutput) UnmarshalJSON(data []byte) error {
+	r := jlexer.Lexer{Data: data}
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp3(&r, v)
+	return r.Error()
+}
+
+// UnmarshalEasyJSON supports easyjson.Unmarshaler interface
+func (v *mutatePageOutput) UnmarshalEasyJSON(l *jlexer.Lexer) {
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp3(l, v)
+}
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp4(in *jlexer.Lexer, out *mutatePageInput) {
+	isTopLevel := in.IsStart()
+	if in.IsNull() {
+		if isTopLevel {
+			in.Consumed()
+		}
+		in.Skip()
+		return
+	}
+	in.Delim('{')
+	for !in.IsDelim('}') {
+		key := in.UnsafeFieldName(false)
+		in.WantColon()
+		switch key {
+		case "pageId":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.PageID = string(in.String())
+			}
+		case "expectedRevision":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.ExpectedRevision = uint64(in.Uint64())
+			}
+		case "operations":
+			if in.IsNull() {
+				in.Skip()
+				out.Operations = nil
+			} else {
+				in.Delim('[')
+				if out.Operations == nil {
+					if !in.IsDelim(']') {
+						out.Operations = make([]mutationOperationInput, 0, 0)
+					} else {
+						out.Operations = []mutationOperationInput{}
+					}
+				} else {
+					out.Operations = (out.Operations)[:0]
+				}
+				for !in.IsDelim(']') {
+					var v4 mutationOperationInput
+					if in.IsNull() {
+						in.Skip()
+					} else {
+						(v4).UnmarshalEasyJSON(in)
+					}
+					out.Operations = append(out.Operations, v4)
+					in.WantComma()
+				}
+				in.Delim(']')
+			}
+		default:
+			in.SkipRecursive()
+		}
+		in.WantComma()
+	}
+	in.Delim('}')
+	if isTopLevel {
+		in.Consumed()
+	}
+}
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp4(out *jwriter.Writer, in mutatePageInput) {
+	out.RawByte('{')
+	first := true
+	_ = first
+	{
+		const prefix string = ",\"pageId\":"
+		out.RawString(prefix[1:])
+		out.String(string(in.PageID))
+	}
+	{
+		const prefix string = ",\"expectedRevision\":"
+		out.RawString(prefix)
+		out.Uint64(uint64(in.ExpectedRevision))
+	}
+	{
+		const prefix string = ",\"operations\":"
+		out.RawString(prefix)
+		if in.Operations == nil && (out.Flags&jwriter.NilSliceAsEmpty) == 0 {
+			out.RawString("null")
+		} else {
+			out.RawByte('[')
+			for v5, v6 := range in.Operations {
+				if v5 > 0 {
+					out.RawByte(',')
+				}
+				(v6).MarshalEasyJSON(out)
+			}
+			out.RawByte(']')
+		}
+	}
+	out.RawByte('}')
+}
+
+// MarshalJSON supports json.Marshaler interface
+func (v mutatePageInput) MarshalJSON() ([]byte, error) {
+	w := jwriter.Writer{}
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp4(&w, v)
+	return w.Buffer.BuildBytes(), w.Error
+}
+
+// MarshalEasyJSON supports easyjson.Marshaler interface
+func (v mutatePageInput) MarshalEasyJSON(w *jwriter.Writer) {
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp4(w, v)
+}
+
+// UnmarshalJSON supports json.Unmarshaler interface
+func (v *mutatePageInput) UnmarshalJSON(data []byte) error {
+	r := jlexer.Lexer{Data: data}
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp4(&r, v)
+	return r.Error()
+}
+
+// UnmarshalEasyJSON supports easyjson.Unmarshaler interface
+func (v *mutatePageInput) UnmarshalEasyJSON(l *jlexer.Lexer) {
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp4(l, v)
+}
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp5(in *jlexer.Lexer, out *listPagesOutput) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -134,13 +674,13 @@ func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp1(
 					out.Pages = (out.Pages)[:0]
 				}
 				for !in.IsDelim(']') {
-					var v1 pageSummary
+					var v7 pageSummary
 					if in.IsNull() {
 						in.Skip()
 					} else {
-						(v1).UnmarshalEasyJSON(in)
+						(v7).UnmarshalEasyJSON(in)
 					}
-					out.Pages = append(out.Pages, v1)
+					out.Pages = append(out.Pages, v7)
 					in.WantComma()
 				}
 				in.Delim(']')
@@ -155,7 +695,7 @@ func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp1(
 		in.Consumed()
 	}
 }
-func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp1(out *jwriter.Writer, in listPagesOutput) {
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp5(out *jwriter.Writer, in listPagesOutput) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -166,11 +706,11 @@ func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp1(
 			out.RawString("null")
 		} else {
 			out.RawByte('[')
-			for v2, v3 := range in.Pages {
-				if v2 > 0 {
+			for v8, v9 := range in.Pages {
+				if v8 > 0 {
 					out.RawByte(',')
 				}
-				(v3).MarshalEasyJSON(out)
+				(v9).MarshalEasyJSON(out)
 			}
 			out.RawByte(']')
 		}
@@ -181,27 +721,27 @@ func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp1(
 // MarshalJSON supports json.Marshaler interface
 func (v listPagesOutput) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp1(&w, v)
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp5(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v listPagesOutput) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp1(w, v)
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp5(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *listPagesOutput) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp1(&r, v)
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp5(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *listPagesOutput) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp1(l, v)
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp5(l, v)
 }
-func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp2(in *jlexer.Lexer, out *listPagesInput) {
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp6(in *jlexer.Lexer, out *listPagesInput) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -225,7 +765,7 @@ func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp2(
 		in.Consumed()
 	}
 }
-func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp2(out *jwriter.Writer, in listPagesInput) {
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp6(out *jwriter.Writer, in listPagesInput) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -235,27 +775,370 @@ func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp2(
 // MarshalJSON supports json.Marshaler interface
 func (v listPagesInput) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp2(&w, v)
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp6(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v listPagesInput) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp2(w, v)
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp6(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *listPagesInput) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp2(&r, v)
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp6(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *listPagesInput) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp2(l, v)
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp6(l, v)
 }
-func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp3(in *jlexer.Lexer, out *getPageOutput) {
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp7(in *jlexer.Lexer, out *layoutInput) {
+	isTopLevel := in.IsStart()
+	if in.IsNull() {
+		if isTopLevel {
+			in.Consumed()
+		}
+		in.Skip()
+		return
+	}
+	in.Delim('{')
+	for !in.IsDelim('}') {
+		key := in.UnsafeFieldName(false)
+		in.WantColon()
+		switch key {
+		case "width":
+			if in.IsNull() {
+				in.Skip()
+				out.Width = nil
+			} else {
+				if out.Width == nil {
+					out.Width = new(dimensionInput)
+				}
+				if in.IsNull() {
+					in.Skip()
+				} else {
+					(*out.Width).UnmarshalEasyJSON(in)
+				}
+			}
+		case "height":
+			if in.IsNull() {
+				in.Skip()
+				out.Height = nil
+			} else {
+				if out.Height == nil {
+					out.Height = new(dimensionInput)
+				}
+				if in.IsNull() {
+					in.Skip()
+				} else {
+					(*out.Height).UnmarshalEasyJSON(in)
+				}
+			}
+		case "x":
+			if in.IsNull() {
+				in.Skip()
+				out.X = nil
+			} else {
+				if out.X == nil {
+					out.X = new(dimensionInput)
+				}
+				if in.IsNull() {
+					in.Skip()
+				} else {
+					(*out.X).UnmarshalEasyJSON(in)
+				}
+			}
+		case "y":
+			if in.IsNull() {
+				in.Skip()
+				out.Y = nil
+			} else {
+				if out.Y == nil {
+					out.Y = new(dimensionInput)
+				}
+				if in.IsNull() {
+					in.Skip()
+				} else {
+					(*out.Y).UnmarshalEasyJSON(in)
+				}
+			}
+		case "autoLayout":
+			if in.IsNull() {
+				in.Skip()
+				out.AutoLayout = nil
+			} else {
+				if out.AutoLayout == nil {
+					out.AutoLayout = new(bool)
+				}
+				if in.IsNull() {
+					in.Skip()
+				} else {
+					*out.AutoLayout = bool(in.Bool())
+				}
+			}
+		case "direction":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.Direction = string(in.String())
+			}
+		case "gap":
+			if in.IsNull() {
+				in.Skip()
+				out.Gap = nil
+			} else {
+				if out.Gap == nil {
+					out.Gap = new(dimensionInput)
+				}
+				if in.IsNull() {
+					in.Skip()
+				} else {
+					(*out.Gap).UnmarshalEasyJSON(in)
+				}
+			}
+		case "padding":
+			if in.IsNull() {
+				in.Skip()
+				out.Padding = nil
+			} else {
+				if out.Padding == nil {
+					out.Padding = new(insetsInput)
+				}
+				if in.IsNull() {
+					in.Skip()
+				} else {
+					(*out.Padding).UnmarshalEasyJSON(in)
+				}
+			}
+		case "alignItems":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.AlignItems = string(in.String())
+			}
+		case "justifyContent":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.JustifyContent = string(in.String())
+			}
+		default:
+			in.SkipRecursive()
+		}
+		in.WantComma()
+	}
+	in.Delim('}')
+	if isTopLevel {
+		in.Consumed()
+	}
+}
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp7(out *jwriter.Writer, in layoutInput) {
+	out.RawByte('{')
+	first := true
+	_ = first
+	if in.Width != nil {
+		const prefix string = ",\"width\":"
+		first = false
+		out.RawString(prefix[1:])
+		(*in.Width).MarshalEasyJSON(out)
+	}
+	if in.Height != nil {
+		const prefix string = ",\"height\":"
+		if first {
+			first = false
+			out.RawString(prefix[1:])
+		} else {
+			out.RawString(prefix)
+		}
+		(*in.Height).MarshalEasyJSON(out)
+	}
+	if in.X != nil {
+		const prefix string = ",\"x\":"
+		if first {
+			first = false
+			out.RawString(prefix[1:])
+		} else {
+			out.RawString(prefix)
+		}
+		(*in.X).MarshalEasyJSON(out)
+	}
+	if in.Y != nil {
+		const prefix string = ",\"y\":"
+		if first {
+			first = false
+			out.RawString(prefix[1:])
+		} else {
+			out.RawString(prefix)
+		}
+		(*in.Y).MarshalEasyJSON(out)
+	}
+	{
+		const prefix string = ",\"autoLayout\":"
+		if first {
+			first = false
+			out.RawString(prefix[1:])
+		} else {
+			out.RawString(prefix)
+		}
+		if in.AutoLayout == nil {
+			out.RawString("null")
+		} else {
+			out.Bool(bool(*in.AutoLayout))
+		}
+	}
+	if in.Direction != "" {
+		const prefix string = ",\"direction\":"
+		out.RawString(prefix)
+		out.String(string(in.Direction))
+	}
+	if in.Gap != nil {
+		const prefix string = ",\"gap\":"
+		out.RawString(prefix)
+		(*in.Gap).MarshalEasyJSON(out)
+	}
+	if in.Padding != nil {
+		const prefix string = ",\"padding\":"
+		out.RawString(prefix)
+		(*in.Padding).MarshalEasyJSON(out)
+	}
+	if in.AlignItems != "" {
+		const prefix string = ",\"alignItems\":"
+		out.RawString(prefix)
+		out.String(string(in.AlignItems))
+	}
+	if in.JustifyContent != "" {
+		const prefix string = ",\"justifyContent\":"
+		out.RawString(prefix)
+		out.String(string(in.JustifyContent))
+	}
+	out.RawByte('}')
+}
+
+// MarshalJSON supports json.Marshaler interface
+func (v layoutInput) MarshalJSON() ([]byte, error) {
+	w := jwriter.Writer{}
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp7(&w, v)
+	return w.Buffer.BuildBytes(), w.Error
+}
+
+// MarshalEasyJSON supports easyjson.Marshaler interface
+func (v layoutInput) MarshalEasyJSON(w *jwriter.Writer) {
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp7(w, v)
+}
+
+// UnmarshalJSON supports json.Unmarshaler interface
+func (v *layoutInput) UnmarshalJSON(data []byte) error {
+	r := jlexer.Lexer{Data: data}
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp7(&r, v)
+	return r.Error()
+}
+
+// UnmarshalEasyJSON supports easyjson.Unmarshaler interface
+func (v *layoutInput) UnmarshalEasyJSON(l *jlexer.Lexer) {
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp7(l, v)
+}
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp8(in *jlexer.Lexer, out *insetsInput) {
+	isTopLevel := in.IsStart()
+	if in.IsNull() {
+		if isTopLevel {
+			in.Consumed()
+		}
+		in.Skip()
+		return
+	}
+	in.Delim('{')
+	for !in.IsDelim('}') {
+		key := in.UnsafeFieldName(false)
+		in.WantColon()
+		switch key {
+		case "top":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				(out.Top).UnmarshalEasyJSON(in)
+			}
+		case "right":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				(out.Right).UnmarshalEasyJSON(in)
+			}
+		case "bottom":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				(out.Bottom).UnmarshalEasyJSON(in)
+			}
+		case "left":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				(out.Left).UnmarshalEasyJSON(in)
+			}
+		default:
+			in.SkipRecursive()
+		}
+		in.WantComma()
+	}
+	in.Delim('}')
+	if isTopLevel {
+		in.Consumed()
+	}
+}
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp8(out *jwriter.Writer, in insetsInput) {
+	out.RawByte('{')
+	first := true
+	_ = first
+	{
+		const prefix string = ",\"top\":"
+		out.RawString(prefix[1:])
+		(in.Top).MarshalEasyJSON(out)
+	}
+	{
+		const prefix string = ",\"right\":"
+		out.RawString(prefix)
+		(in.Right).MarshalEasyJSON(out)
+	}
+	{
+		const prefix string = ",\"bottom\":"
+		out.RawString(prefix)
+		(in.Bottom).MarshalEasyJSON(out)
+	}
+	{
+		const prefix string = ",\"left\":"
+		out.RawString(prefix)
+		(in.Left).MarshalEasyJSON(out)
+	}
+	out.RawByte('}')
+}
+
+// MarshalJSON supports json.Marshaler interface
+func (v insetsInput) MarshalJSON() ([]byte, error) {
+	w := jwriter.Writer{}
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp8(&w, v)
+	return w.Buffer.BuildBytes(), w.Error
+}
+
+// MarshalEasyJSON supports easyjson.Marshaler interface
+func (v insetsInput) MarshalEasyJSON(w *jwriter.Writer) {
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp8(w, v)
+}
+
+// UnmarshalJSON supports json.Unmarshaler interface
+func (v *insetsInput) UnmarshalJSON(data []byte) error {
+	r := jlexer.Lexer{Data: data}
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp8(&r, v)
+	return r.Error()
+}
+
+// UnmarshalEasyJSON supports easyjson.Unmarshaler interface
+func (v *insetsInput) UnmarshalEasyJSON(l *jlexer.Lexer) {
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp8(l, v)
+}
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp9(in *jlexer.Lexer, out *getPageOutput) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -287,7 +1170,7 @@ func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp3(
 		in.Consumed()
 	}
 }
-func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp3(out *jwriter.Writer, in getPageOutput) {
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp9(out *jwriter.Writer, in getPageOutput) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -302,27 +1185,27 @@ func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp3(
 // MarshalJSON supports json.Marshaler interface
 func (v getPageOutput) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp3(&w, v)
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp9(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v getPageOutput) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp3(w, v)
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp9(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *getPageOutput) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp3(&r, v)
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp9(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *getPageOutput) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp3(l, v)
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp9(l, v)
 }
-func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp4(in *jlexer.Lexer, out *getPageInput) {
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp10(in *jlexer.Lexer, out *getPageInput) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -352,7 +1235,7 @@ func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp4(
 		in.Consumed()
 	}
 }
-func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp4(out *jwriter.Writer, in getPageInput) {
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp10(out *jwriter.Writer, in getPageInput) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -367,27 +1250,27 @@ func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp4(
 // MarshalJSON supports json.Marshaler interface
 func (v getPageInput) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp4(&w, v)
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp10(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v getPageInput) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp4(w, v)
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp10(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *getPageInput) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp4(&r, v)
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp10(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *getPageInput) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp4(l, v)
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp10(l, v)
 }
-func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp5(in *jlexer.Lexer, out *getComponentCatalogOutput) {
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp11(in *jlexer.Lexer, out *getComponentCatalogOutput) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -419,7 +1302,7 @@ func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp5(
 		in.Consumed()
 	}
 }
-func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp5(out *jwriter.Writer, in getComponentCatalogOutput) {
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp11(out *jwriter.Writer, in getComponentCatalogOutput) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -434,27 +1317,27 @@ func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp5(
 // MarshalJSON supports json.Marshaler interface
 func (v getComponentCatalogOutput) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp5(&w, v)
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp11(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v getComponentCatalogOutput) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp5(w, v)
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp11(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *getComponentCatalogOutput) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp5(&r, v)
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp11(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *getComponentCatalogOutput) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp5(l, v)
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp11(l, v)
 }
-func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp6(in *jlexer.Lexer, out *getComponentCatalogInput) {
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp12(in *jlexer.Lexer, out *getComponentCatalogInput) {
 	isTopLevel := in.IsStart()
 	if in.IsNull() {
 		if isTopLevel {
@@ -478,7 +1361,7 @@ func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp6(
 		in.Consumed()
 	}
 }
-func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp6(out *jwriter.Writer, in getComponentCatalogInput) {
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp12(out *jwriter.Writer, in getComponentCatalogInput) {
 	out.RawByte('{')
 	first := true
 	_ = first
@@ -488,23 +1371,242 @@ func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp6(
 // MarshalJSON supports json.Marshaler interface
 func (v getComponentCatalogInput) MarshalJSON() ([]byte, error) {
 	w := jwriter.Writer{}
-	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp6(&w, v)
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp12(&w, v)
 	return w.Buffer.BuildBytes(), w.Error
 }
 
 // MarshalEasyJSON supports easyjson.Marshaler interface
 func (v getComponentCatalogInput) MarshalEasyJSON(w *jwriter.Writer) {
-	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp6(w, v)
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp12(w, v)
 }
 
 // UnmarshalJSON supports json.Unmarshaler interface
 func (v *getComponentCatalogInput) UnmarshalJSON(data []byte) error {
 	r := jlexer.Lexer{Data: data}
-	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp6(&r, v)
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp12(&r, v)
 	return r.Error()
 }
 
 // UnmarshalEasyJSON supports easyjson.Unmarshaler interface
 func (v *getComponentCatalogInput) UnmarshalEasyJSON(l *jlexer.Lexer) {
-	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp6(l, v)
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp12(l, v)
+}
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp13(in *jlexer.Lexer, out *dimensionInput) {
+	isTopLevel := in.IsStart()
+	if in.IsNull() {
+		if isTopLevel {
+			in.Consumed()
+		}
+		in.Skip()
+		return
+	}
+	in.Delim('{')
+	for !in.IsDelim('}') {
+		key := in.UnsafeFieldName(false)
+		in.WantColon()
+		switch key {
+		case "value":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.Value = float64(in.Float64())
+			}
+		case "unit":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.Unit = string(in.String())
+			}
+		default:
+			in.SkipRecursive()
+		}
+		in.WantComma()
+	}
+	in.Delim('}')
+	if isTopLevel {
+		in.Consumed()
+	}
+}
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp13(out *jwriter.Writer, in dimensionInput) {
+	out.RawByte('{')
+	first := true
+	_ = first
+	{
+		const prefix string = ",\"value\":"
+		out.RawString(prefix[1:])
+		out.Float64(float64(in.Value))
+	}
+	{
+		const prefix string = ",\"unit\":"
+		out.RawString(prefix)
+		out.String(string(in.Unit))
+	}
+	out.RawByte('}')
+}
+
+// MarshalJSON supports json.Marshaler interface
+func (v dimensionInput) MarshalJSON() ([]byte, error) {
+	w := jwriter.Writer{}
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp13(&w, v)
+	return w.Buffer.BuildBytes(), w.Error
+}
+
+// MarshalEasyJSON supports easyjson.Marshaler interface
+func (v dimensionInput) MarshalEasyJSON(w *jwriter.Writer) {
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp13(w, v)
+}
+
+// UnmarshalJSON supports json.Unmarshaler interface
+func (v *dimensionInput) UnmarshalJSON(data []byte) error {
+	r := jlexer.Lexer{Data: data}
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp13(&r, v)
+	return r.Error()
+}
+
+// UnmarshalEasyJSON supports easyjson.Unmarshaler interface
+func (v *dimensionInput) UnmarshalEasyJSON(l *jlexer.Lexer) {
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp13(l, v)
+}
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp14(in *jlexer.Lexer, out *createPageOutput) {
+	isTopLevel := in.IsStart()
+	if in.IsNull() {
+		if isTopLevel {
+			in.Consumed()
+		}
+		in.Skip()
+		return
+	}
+	in.Delim('{')
+	for !in.IsDelim('}') {
+		key := in.UnsafeFieldName(false)
+		in.WantColon()
+		switch key {
+		case "page":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				if data := in.Raw(); in.Ok() {
+					in.AddError((out.Page).UnmarshalJSON(data))
+				}
+			}
+		case "indexStale":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.IndexStale = bool(in.Bool())
+			}
+		default:
+			in.SkipRecursive()
+		}
+		in.WantComma()
+	}
+	in.Delim('}')
+	if isTopLevel {
+		in.Consumed()
+	}
+}
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp14(out *jwriter.Writer, in createPageOutput) {
+	out.RawByte('{')
+	first := true
+	_ = first
+	{
+		const prefix string = ",\"page\":"
+		out.RawString(prefix[1:])
+		out.Raw((in.Page).MarshalJSON())
+	}
+	if in.IndexStale {
+		const prefix string = ",\"indexStale\":"
+		out.RawString(prefix)
+		out.Bool(bool(in.IndexStale))
+	}
+	out.RawByte('}')
+}
+
+// MarshalJSON supports json.Marshaler interface
+func (v createPageOutput) MarshalJSON() ([]byte, error) {
+	w := jwriter.Writer{}
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp14(&w, v)
+	return w.Buffer.BuildBytes(), w.Error
+}
+
+// MarshalEasyJSON supports easyjson.Marshaler interface
+func (v createPageOutput) MarshalEasyJSON(w *jwriter.Writer) {
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp14(w, v)
+}
+
+// UnmarshalJSON supports json.Unmarshaler interface
+func (v *createPageOutput) UnmarshalJSON(data []byte) error {
+	r := jlexer.Lexer{Data: data}
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp14(&r, v)
+	return r.Error()
+}
+
+// UnmarshalEasyJSON supports easyjson.Unmarshaler interface
+func (v *createPageOutput) UnmarshalEasyJSON(l *jlexer.Lexer) {
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp14(l, v)
+}
+func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp15(in *jlexer.Lexer, out *createPageInput) {
+	isTopLevel := in.IsStart()
+	if in.IsNull() {
+		if isTopLevel {
+			in.Consumed()
+		}
+		in.Skip()
+		return
+	}
+	in.Delim('{')
+	for !in.IsDelim('}') {
+		key := in.UnsafeFieldName(false)
+		in.WantColon()
+		switch key {
+		case "name":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.Name = string(in.String())
+			}
+		default:
+			in.SkipRecursive()
+		}
+		in.WantComma()
+	}
+	in.Delim('}')
+	if isTopLevel {
+		in.Consumed()
+	}
+}
+func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp15(out *jwriter.Writer, in createPageInput) {
+	out.RawByte('{')
+	first := true
+	_ = first
+	{
+		const prefix string = ",\"name\":"
+		out.RawString(prefix[1:])
+		out.String(string(in.Name))
+	}
+	out.RawByte('}')
+}
+
+// MarshalJSON supports json.Marshaler interface
+func (v createPageInput) MarshalJSON() ([]byte, error) {
+	w := jwriter.Writer{}
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp15(&w, v)
+	return w.Buffer.BuildBytes(), w.Error
+}
+
+// MarshalEasyJSON supports easyjson.Marshaler interface
+func (v createPageInput) MarshalEasyJSON(w *jwriter.Writer) {
+	easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp15(w, v)
+}
+
+// UnmarshalJSON supports json.Unmarshaler interface
+func (v *createPageInput) UnmarshalJSON(data []byte) error {
+	r := jlexer.Lexer{Data: data}
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp15(&r, v)
+	return r.Error()
+}
+
+// UnmarshalEasyJSON supports easyjson.Unmarshaler interface
+func (v *createPageInput) UnmarshalEasyJSON(l *jlexer.Lexer) {
+	easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp15(l, v)
 }

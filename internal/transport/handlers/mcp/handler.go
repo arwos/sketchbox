@@ -1,11 +1,13 @@
-// Package mcp registers read-only MCP tools and embeds the Streamable HTTP transport.
+// Package mcp registers Sketchbox tools and embeds the Streamable HTTP transport.
 package mcp
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/arwos/sketchbox/internal/app/sketch"
@@ -32,7 +34,7 @@ func NewHandler(store *documents.Store, allowedOrigins []string) (*Handler, erro
 	if err != nil {
 		return nil, fmt.Errorf("create MCP server: %w", err)
 	}
-	if err := registerReadOnlyTools(server, controller); err != nil {
+	if err := registerTools(server, controller); err != nil {
 		return nil, err
 	}
 	transport, err := mcphttp.NewHandler(server, mcphttp.Config{
@@ -57,7 +59,7 @@ func (handler *Handler) Close() {
 	}
 }
 
-func registerReadOnlyTools(server *mcpserver.Server, controller *sketch.Controller) error {
+func registerTools(server *mcpserver.Server, controller *sketch.Controller) error {
 	readOnly := true
 	options := mcpserver.ToolOptions{Annotations: &mcpserver.ToolAnnotations{ReadOnlyHint: &readOnly}}
 	if err := mcpserver.RegisterToolWithOptions(server, "list_pages", "List saved Sketchbox pages with their stable IDs and last update times.", options,
@@ -102,6 +104,80 @@ func registerReadOnlyTools(server *mcpserver.Server, controller *sketch.Controll
 		}); err != nil {
 		return fmt.Errorf("register MCP get_component_catalog tool: %w", err)
 	}
+	notReadOnly := false
+	createPageOptions := mcpserver.ToolOptions{Annotations: &mcpserver.ToolAnnotations{ReadOnlyHint: &notReadOnly}}
+	createPageOptions.OutputSchema = map[string]any{
+		"$schema": "https://json-schema.org/draft/2020-12/schema",
+		"type":    "object",
+		"properties": map[string]any{
+			"page":       map[string]any{"type": "object"},
+			"indexStale": map[string]any{"type": "boolean"},
+		},
+		"required":             []string{"page"},
+		"additionalProperties": false,
+	}
+	if err := mcpserver.RegisterToolWithOptions(server, "create_page", "Create and persist an empty Sketchbox page with a unique stable ID.", createPageOptions,
+		func(_ context.Context, input *createPageInput) (*createPageOutput, error) {
+			page, err := controller.CreatePage(input.Name)
+			indexStale := errors.Is(err, documents.ErrIndexSyncAfterSave)
+			if err != nil && !indexStale {
+				return nil, err
+			}
+			encoded, err := json.Marshal(page)
+			if err != nil {
+				return nil, fmt.Errorf("encode created Sketchbox page: %w", err)
+			}
+			return &createPageOutput{Page: encoded, IndexStale: indexStale}, nil
+		}); err != nil {
+		return fmt.Errorf("register MCP create_page tool: %w", err)
+	}
+	mutationOptions := mcpserver.ToolOptions{Annotations: &mcpserver.ToolAnnotations{
+		ReadOnlyHint:    &notReadOnly,
+		DestructiveHint: boolPointer(true),
+	}}
+	mutationOptions.OutputSchema = map[string]any{
+		"$schema": "https://json-schema.org/draft/2020-12/schema",
+		"type":    "object",
+		"properties": map[string]any{
+			"success":         map[string]any{"type": "boolean"},
+			"page":            map[string]any{"type": "object"},
+			"currentRevision": map[string]any{"type": "integer"},
+			"conflict":        map[string]any{"type": "boolean"},
+			"indexStale":      map[string]any{"type": "boolean"},
+			"error":           map[string]any{"type": "string"},
+		},
+		"required":             []string{"success"},
+		"additionalProperties": false,
+	}
+	if err := mcpserver.RegisterToolWithOptions(server, "mutate_page", "Apply ordered add, update, move, and delete operations to one page as one atomic document revision. Read the latest page first and pass its current revision. Add requires a caller-provided unique nodeId and a catalog componentType; update may replace properties or the full layout; move carries the complete subtree; delete removes a node and its descendants.", mutationOptions,
+		func(ctx context.Context, input *mutatePageInput) (*mutatePageOutput, error) {
+			mutations, err := convertMutations(input.Operations)
+			if err != nil {
+				return &mutatePageOutput{Success: false, Error: err.Error()}, nil
+			}
+			page, err := controller.MutatePage(ctx, input.PageID, input.ExpectedRevision, mutations)
+			indexStale := errors.Is(err, documents.ErrIndexSyncAfterSave)
+			if err != nil && !indexStale {
+				if errors.Is(err, documents.ErrRevisionConflict) {
+					current, loadErr := controller.LoadPage(input.PageID)
+					if loadErr != nil && !errors.Is(loadErr, os.ErrNotExist) {
+						return nil, loadErr
+					}
+					return &mutatePageOutput{Success: false, Conflict: true, CurrentRevision: current.Revision, Error: "expectedRevision is stale; read the page and retry with its current revision"}, nil
+				}
+				if errors.Is(err, sketch.ErrInvalidMutation) || errors.Is(err, sketch.ErrInvalidPage) || errors.Is(err, os.ErrNotExist) {
+					return &mutatePageOutput{Success: false, Error: err.Error()}, nil
+				}
+				return nil, err
+			}
+			encoded, err := json.Marshal(page)
+			if err != nil {
+				return nil, fmt.Errorf("encode mutated Sketchbox page: %w", err)
+			}
+			return &mutatePageOutput{Success: true, Page: encoded, CurrentRevision: page.Revision, IndexStale: indexStale}, nil
+		}); err != nil {
+		return fmt.Errorf("register MCP mutate_page tool: %w", err)
+	}
 	return nil
 }
 
@@ -115,4 +191,113 @@ func rawObjectOutputSchema(field string) map[string]any {
 		"required":             []string{field},
 		"additionalProperties": false,
 	}
+}
+
+func boolPointer(value bool) *bool {
+	return &value
+}
+
+func convertMutations(input []mutationOperationInput) ([]sketch.PageMutation, error) {
+	mutations := make([]sketch.PageMutation, 0, len(input))
+	for index, operation := range input {
+		props, err := convertProperties(operation.Properties)
+		if err != nil {
+			return nil, fmt.Errorf("operations[%d].properties: %w", index, err)
+		}
+		mutation := sketch.PageMutation{
+			Kind:          sketch.MutationKind(operation.Operation),
+			NodeID:        operation.NodeID,
+			ComponentType: operation.ComponentType,
+			ParentID:      operation.ParentID,
+			Props:         props,
+		}
+		if operation.Index != nil {
+			value := *operation.Index
+			mutation.Index = &value
+		}
+		if operation.Layout != nil {
+			layout, err := convertLayout(*operation.Layout)
+			if err != nil {
+				return nil, fmt.Errorf("operations[%d].layout: %w", index, err)
+			}
+			mutation.Layout = layout
+		}
+		mutations = append(mutations, mutation)
+	}
+	return mutations, nil
+}
+
+func convertProperties(input []propertyInput) (map[string]json.RawMessage, error) {
+	if input == nil {
+		return nil, nil
+	}
+	props := make(map[string]json.RawMessage, len(input))
+	for _, property := range input {
+		if property.Key == "" {
+			return nil, errors.New("property key is required")
+		}
+		if _, exists := props[property.Key]; exists {
+			return nil, fmt.Errorf("duplicate property key %q", property.Key)
+		}
+		valueCount := 0
+		var value any
+		if property.StringValue != nil {
+			valueCount++
+			value = *property.StringValue
+		}
+		if property.NumberValue != nil {
+			valueCount++
+			value = *property.NumberValue
+		}
+		if property.BooleanValue != nil {
+			valueCount++
+			value = *property.BooleanValue
+		}
+		if valueCount != 1 {
+			return nil, fmt.Errorf("property %q must set exactly one of stringValue, numberValue, or booleanValue", property.Key)
+		}
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return nil, fmt.Errorf("encode property %q: %w", property.Key, err)
+		}
+		props[property.Key] = encoded
+	}
+	return props, nil
+}
+
+func convertLayout(input layoutInput) (*documents.Layout, error) {
+	if input.AutoLayout == nil {
+		return nil, errors.New("autoLayout is required when layout is supplied")
+	}
+	layout := &documents.Layout{
+		AutoLayout:     *input.AutoLayout,
+		Direction:      documents.FlowDirection(input.Direction),
+		AlignItems:     documents.Alignment(input.AlignItems),
+		JustifyContent: documents.JustifyContent(input.JustifyContent),
+	}
+	layout.Width = convertDimension(input.Width)
+	layout.Height = convertDimension(input.Height)
+	layout.X = convertDimension(input.X)
+	layout.Y = convertDimension(input.Y)
+	layout.Gap = convertDimension(input.Gap)
+	if input.Padding != nil {
+		layout.Padding = &documents.Insets{
+			Top:    convertRequiredDimension(input.Padding.Top),
+			Right:  convertRequiredDimension(input.Padding.Right),
+			Bottom: convertRequiredDimension(input.Padding.Bottom),
+			Left:   convertRequiredDimension(input.Padding.Left),
+		}
+	}
+	return layout, nil
+}
+
+func convertDimension(input *dimensionInput) *documents.Dimension {
+	if input == nil {
+		return nil
+	}
+	return &documents.Dimension{Value: input.Value, Unit: documents.DimensionUnit(input.Unit)}
+}
+
+func convertRequiredDimension(input dimensionInput) documents.Dimension {
+	return documents.Dimension{Value: input.Value, Unit: documents.DimensionUnit(input.Unit)}
 }

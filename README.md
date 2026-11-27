@@ -48,4 +48,4 @@ make run ARGS="-config /path/to/config.unic"
 
 ## MCP
 
-При стандартном порте MCP Streamable HTTP endpoint доступен локальному клиенту по адресу <http://127.0.0.1:8080/mcp>. Сейчас доступны read-only tools `list_pages`, `get_page` и `get_component_catalog`. Origin браузерного клиента ограничен локальными адресами `127.0.0.1` и `localhost` на настроенном порту; MCP-клиент без заголовка Origin также может подключиться.
+При стандартном порте MCP Streamable HTTP endpoint доступен локальному клиенту по адресу <http://127.0.0.1:8080/mcp>. Доступны tools чтения `list_pages`, `get_page`, `get_component_catalog`, создания страницы `create_page` и атомарного изменения дерева `mutate_page`. Origin браузерного клиента ограничен локальными адресами `127.0.0.1` и `localhost` на настроенном порту; MCP-клиент без заголовка Origin также может подключиться.

@@ -19,6 +19,10 @@
 - PASS `go vet ./...`.
 - PASS `pnpm --dir web run lint`.
 - PASS `git diff --check`.
+- PASS после F05-T02 `pnpm --dir web run build` — TypeScript и Vite production build с общим `acceptsChildren` из каталога.
+- PASS после F05-T02 `pnpm --dir web run export:component-catalog` — snapshot содержит capability-флаг для всех 66 компонентов.
+- PASS после F05-T02 `go generate ./internal/transport/handlers/mcp` и `go build -o /tmp/sketchbox-build-check ./cmd/sketchbox`.
+- PASS после F05-T02 `go vet ./...` и `pnpm --dir web run lint`.
 - BLOCKED `make build` — `pnpm install --frozen-lockfile` не смог открыть store operation lock из-за read-only файловой системы. Отдельные frontend build, catalog export и Go build завершились успешно.
-- NOT RUN: MCP client handshake, `tools/list`, вызовы трёх tools, runtime-проверка Origin и `mcp_enabled false`. Также не запускались unit/browser tests.
+- NOT RUN: MCP client handshake, `tools/list`, вызовы read/write tools, проверка конфликтующей revision, атомарности пакета, runtime Origin и `mcp_enabled false`. Также не запускались unit/browser tests.
 - Для полного F05 runtime-плана добавить WebSocket JSON-RPC, мутации, expected revision, Undo и обновление открытого UI после MCP write.

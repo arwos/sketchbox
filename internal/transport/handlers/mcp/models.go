@@ -36,3 +36,78 @@ type getComponentCatalogInput struct{}
 type getComponentCatalogOutput struct {
 	Catalog json.RawMessage `json:"catalog"`
 }
+
+//easyjson:json
+type createPageInput struct {
+	Name string `json:"name" mcp:"description=Human-readable name for the new page"`
+}
+
+//easyjson:json
+type createPageOutput struct {
+	Page       json.RawMessage `json:"page"`
+	IndexStale bool            `json:"indexStale,omitempty"`
+}
+
+//easyjson:json
+type mutatePageInput struct {
+	PageID           string                   `json:"pageId" mcp:"description=Stable ID of the page to change"`
+	ExpectedRevision uint64                   `json:"expectedRevision" mcp:"description=Current document revision from get_page; stale revisions are rejected"`
+	Operations       []mutationOperationInput `json:"operations" mcp:"description=Ordered operations applied together as one document revision"`
+}
+
+//easyjson:json
+type mutationOperationInput struct {
+	Operation     string          `json:"operation" mcp:"description=One of add, update, move, or delete"`
+	NodeID        string          `json:"nodeId,omitempty" mcp:"description=Stable node ID; required by every operation. Use a unique UUID for add"`
+	ComponentType string          `json:"componentType,omitempty" mcp:"description=Catalog component ID; required for add"`
+	ParentID      string          `json:"parentId,omitempty" mcp:"description=Destination container ID for add or move; omit to target the page root"`
+	Index         *int            `json:"index,omitempty" mcp:"description=Zero-based insertion index; omit to append"`
+	Properties    []propertyInput `json:"properties,omitempty" mcp:"description=Property updates for add or update; each entry must set exactly one value field"`
+	Layout        *layoutInput    `json:"layout,omitempty" mcp:"description=Full replacement layout for add or update"`
+}
+
+//easyjson:json
+type propertyInput struct {
+	Key          string   `json:"key" mcp:"description=Property key from the component catalog"`
+	StringValue  *string  `json:"stringValue,omitempty" mcp:"description=Set for text or select property values"`
+	NumberValue  *float64 `json:"numberValue,omitempty" mcp:"description=Set for number property values"`
+	BooleanValue *bool    `json:"booleanValue,omitempty" mcp:"description=Set for boolean property values"`
+}
+
+//easyjson:json
+type dimensionInput struct {
+	Value float64 `json:"value"`
+	Unit  string  `json:"unit"`
+}
+
+//easyjson:json
+type insetsInput struct {
+	Top    dimensionInput `json:"top"`
+	Right  dimensionInput `json:"right"`
+	Bottom dimensionInput `json:"bottom"`
+	Left   dimensionInput `json:"left"`
+}
+
+//easyjson:json
+type layoutInput struct {
+	Width          *dimensionInput `json:"width,omitempty"`
+	Height         *dimensionInput `json:"height,omitempty"`
+	X              *dimensionInput `json:"x,omitempty"`
+	Y              *dimensionInput `json:"y,omitempty"`
+	AutoLayout     *bool           `json:"autoLayout" mcp:"description=Whether this node lays out its children in a row or column"`
+	Direction      string          `json:"direction,omitempty"`
+	Gap            *dimensionInput `json:"gap,omitempty"`
+	Padding        *insetsInput    `json:"padding,omitempty"`
+	AlignItems     string          `json:"alignItems,omitempty"`
+	JustifyContent string          `json:"justifyContent,omitempty"`
+}
+
+//easyjson:json
+type mutatePageOutput struct {
+	Success         bool            `json:"success"`
+	Page            json.RawMessage `json:"page,omitempty"`
+	CurrentRevision uint64          `json:"currentRevision,omitempty"`
+	Conflict        bool            `json:"conflict,omitempty"`
+	IndexStale      bool            `json:"indexStale,omitempty"`
+	Error           string          `json:"error,omitempty"`
+}

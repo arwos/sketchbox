@@ -1,6 +1,6 @@
 # Sketchbox — архитектура и дорожная карта
 
-Дата согласования: 2026-11-27. Состояние: план согласован; F01–F03 реализованы, F04-T01–T04 и F05-T01 готовы, F05-T02–T04 и F06 предстоят.
+Дата согласования: 2026-11-27. Состояние: план согласован; F01–F03 реализованы, F04-T01–T04 и F05-T01–T02 готовы, F05-T03–T04 и F06 предстоят.
 
 ## Назначение и границы
 
@@ -89,8 +89,8 @@ Sketchbox — локальный редактор статичных wireframe-�
 - internal/services/documents: модель JSON-документа, файловое хранилище и репозиторий.
 - internal/services/pageindex: SQLite-индекс, миграции и восстановление из документов.
 - internal/transport/handlers/api и websocket: API UI и WebSocket JSON-RPC.
-- internal/transport/handlers/mcp: MCP read-only tools и Streamable HTTP transport; F05-T01 регистрирует список страниц, чтение документа и каталога.
-- internal/services/componentcatalog: JSON snapshot каталога TypeScript, встроенный в Go-бинарник и общий для UI и MCP.
+- internal/transport/handlers/mcp: MCP Streamable HTTP transport и инструменты чтения/изменения; F05-T01 регистрирует чтение, F05-T02 — создание страниц и атомарную мутацию дерева.
+- internal/services/componentcatalog: JSON snapshot каталога TypeScript, встроенный в Go-бинарник и общий для UI и MCP; содержит схему props и capability вложенности.
 - web/src: слои app, pages, widgets, features, entities и shared.
 - `web/src/entities/component-catalog/ui`: статические чёрно-белые component previews, безопасная нормализация props по каталогу и общий диагностический fallback.
 - `web/src/widgets/component-palette`: поиск по каталогу и категории, отправка или drag component ID в страницу. F04-T01 подключает `HomePage` к persistent JSON-документам через page entity API; F04-T02 реализует манипуляции над деревом и холстом.

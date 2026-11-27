@@ -20,3 +20,11 @@
 - Реализованы read-only tools `list_pages`, `get_page` и `get_component_catalog`. Список и документы читаются через общий `sketch.Controller`; все tools помечены `readOnlyHint`.
 - Каталог UI — источник истины. `make export-component-catalog` компилирует TypeScript-модуль через установленный TypeScript CLI и пишет JSON snapshot в `internal/services/componentcatalog/catalog.json`; `make frontend-build` обновляет snapshot перед Go-сборкой. Snapshot встраивается в бинарник через `go:embed`.
 - MCP handshake, фактический `tools/list`/`tools/call`, запрет неподходящего Origin и реакция на отключение требуют отдельной runtime-проверки; в этом шаге проверены компиляция и статические контракты.
+
+## F05-T02 — атомарные мутации
+
+- Добавлены `create_page` и `mutate_page`. Второй принимает упорядоченный пакет до 100 операций `add`, `update`, `move`, `delete`; add требует caller-generated `nodeId` и `componentType`, move сохраняет всё поддерево, delete удаляет узел со всеми потомками.
+- `update` принимает массив типизированных свойств (для каждого задаётся ровно одно строковое, числовое или boolean-значение) и/или полную замену `layout`. `add` начинает с каталожных defaults и накладывает переданные свойства. Для свободного родителя сервер дополняет недостающие размеры и позицию; для Auto Layout родителя очищает `x/y`.
+- `mutate_page` требует `pageId` и ненулевой `expectedRevision`. Операции применяются к загруженной копии; только после успеха всех операций вызывается общий `Controller.SavePage`, поэтому пакет пишет один документ и повышает revision один раз. При stale revision возвращается структурированный `conflict` и текущая revision; при ошибке валидации пакет не сохраняется.
+- Общий `SavePage` проверяет документы через `Page.Validate`, затем проверяет типы компонентов, допустимые props, варианты select, числовые границы и возможность компонента содержать дочерние элементы по тому же snapshot каталога. UI API и MCP используют одну проверку.
+- Если JSON уже сохранён, но SQLite index не обновился, tool возвращает успешную страницу с `indexStale=true`, чтобы клиент не повторил уже выполненную мутацию.

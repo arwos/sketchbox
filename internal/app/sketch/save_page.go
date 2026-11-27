@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/arwos/sketchbox/internal/services/componentcatalog"
 	"github.com/arwos/sketchbox/internal/services/documents"
 )
 
@@ -18,10 +19,36 @@ func (c *Controller) SavePage(routeID string, page documents.Page) (documents.Pa
 	if err := page.Validate(); err != nil {
 		return documents.Page{}, fmt.Errorf("%w: %w", ErrInvalidPage, err)
 	}
+	if err := validateComponentNodes(page.Nodes, "nodes"); err != nil {
+		return documents.Page{}, fmt.Errorf("%w: %w", ErrInvalidPage, err)
+	}
 	if _, err := c.store.Load(page.ID); err != nil {
 		return documents.Page{}, err
 	}
 	return c.store.Save(page)
+}
+
+func validateComponentNodes(nodes []documents.Node, path string) error {
+	for index, node := range nodes {
+		nodePath := fmt.Sprintf("%s[%d]", path, index)
+		definition, ok, err := componentcatalog.Find(node.Type)
+		if err != nil {
+			return fmt.Errorf("%s.type: %w", nodePath, err)
+		}
+		if !ok {
+			return fmt.Errorf("%s.type: %w %q", nodePath, componentcatalog.ErrUnknownComponent, node.Type)
+		}
+		if err := componentcatalog.ValidateProps(node.Type, node.Props); err != nil {
+			return fmt.Errorf("%s.props: %w", nodePath, err)
+		}
+		if len(node.Children) > 0 && !definition.AcceptsChildren {
+			return fmt.Errorf("%s.children: component %q does not accept children", nodePath, node.Type)
+		}
+		if err := validateComponentNodes(node.Children, nodePath+".children"); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func normalizeNodes(nodes []documents.Node) {
