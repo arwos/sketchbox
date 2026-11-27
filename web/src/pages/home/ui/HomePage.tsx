@@ -936,8 +936,6 @@ export function HomePage() {
             <span className="min-w-16 text-neutral-700" role="status" aria-live="polite">
               {isChangingMCP ? "переключение…" : mcpEnabled === null ? "проверяется…" : mcpEnabled ? "включён" : "отключён"}
             </span>
-            {mcpEnabled ? <span className="text-neutral-500">MCP-изменения применяются сразу</span> : null}
-            <span className="text-neutral-500">Состояние тумблера действует до перезапуска</span>
           </div>
           <div className="flex items-center gap-2">
             <button
