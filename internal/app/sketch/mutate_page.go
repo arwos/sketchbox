@@ -37,6 +37,11 @@ type PageMutation struct {
 
 // MutatePage applies one or more tree operations and saves exactly once.
 func (c *Controller) MutatePage(ctx context.Context, pageID string, expectedRevision uint64, mutations []PageMutation) (documents.Page, error) {
+	return c.MutatePageFrom(ctx, pageID, expectedRevision, mutations, "mcp")
+}
+
+// MutatePageFrom applies atomic tree operations, persists once, and publishes.
+func (c *Controller) MutatePageFrom(ctx context.Context, pageID string, expectedRevision uint64, mutations []PageMutation, source string) (documents.Page, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -67,7 +72,7 @@ func (c *Controller) MutatePage(ctx context.Context, pageID string, expectedRevi
 	if err := ctx.Err(); err != nil {
 		return documents.Page{}, err
 	}
-	return c.SavePage(page.ID, page)
+	return c.SavePageFrom(page.ID, page, source)
 }
 
 func applyMutation(page *documents.Page, mutation PageMutation) error {

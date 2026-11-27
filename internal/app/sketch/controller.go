@@ -13,12 +13,23 @@ var (
 
 // Controller coordinates page operations for the application transports.
 type Controller struct {
-	store *documents.Store
+	store  *documents.Store
+	events *EventHub
 }
 
-func NewController(store *documents.Store) (*Controller, error) {
+func NewController(store *documents.Store, eventHubs ...*EventHub) (*Controller, error) {
 	if store == nil {
 		return nil, errors.New("page store is required")
 	}
-	return &Controller{store: store}, nil
+	controller := &Controller{store: store}
+	if len(eventHubs) > 0 {
+		controller.events = eventHubs[0]
+	}
+	return controller, nil
+}
+
+func (c *Controller) publish(eventType, source string, page documents.Page) {
+	if c.events != nil {
+		c.events.Publish(PageEvent{Type: eventType, Source: source, Page: page})
+	}
 }

@@ -3,6 +3,7 @@ package sketch
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -11,6 +12,11 @@ import (
 )
 
 func (c *Controller) CreatePage(name string) (documents.Page, error) {
+	return c.CreatePageFrom(name, "ui")
+}
+
+// CreatePageFrom creates and persists a page, then publishes it to subscribers.
+func (c *Controller) CreatePageFrom(name string, source string) (documents.Page, error) {
 	name = strings.TrimSpace(name)
 	id, err := newPageID()
 	if err != nil {
@@ -29,7 +35,11 @@ func (c *Controller) CreatePage(name string) (documents.Page, error) {
 	if err := page.Validate(); err != nil {
 		return documents.Page{}, fmt.Errorf("%w: %w", ErrInvalidPage, err)
 	}
-	return c.store.Save(page)
+	saved, err := c.store.Save(page)
+	if err == nil || errors.Is(err, documents.ErrIndexSyncAfterSave) {
+		c.publish("page.created", source, saved)
+	}
+	return saved, err
 }
 
 func newPageID() (string, error) {

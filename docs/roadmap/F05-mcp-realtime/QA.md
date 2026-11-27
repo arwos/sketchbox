@@ -25,4 +25,13 @@
 - PASS после F05-T02 `go vet ./...` и `pnpm --dir web run lint`.
 - BLOCKED `make build` — `pnpm install --frozen-lockfile` не смог открыть store operation lock из-за read-only файловой системы. Отдельные frontend build, catalog export и Go build завершились успешно.
 - NOT RUN: MCP client handshake, `tools/list`, вызовы read/write tools, проверка конфликтующей revision, атомарности пакета, runtime Origin и `mcp_enabled false`. Также не запускались unit/browser tests.
-- Для полного F05 runtime-плана добавить WebSocket JSON-RPC, мутации, expected revision, Undo и обновление открытого UI после MCP write.
+
+## F05-T03 — UI JSON-RPC и события документа
+
+- PASS `GOCACHE=/tmp/sketchbox-f05-t03-gocache go build -o /tmp/sketchbox-f05-t03-build ./cmd/sketchbox` — Go binary собран. Go вывел предупреждение, что stat cache вне workspace недоступен для записи; команда завершилась кодом 0.
+- PASS `GOCACHE=/tmp/sketchbox-f05-t03-gocache go vet ./...`.
+- PASS `pnpm --dir web run build` — TypeScript и Vite production build.
+- PASS `pnpm --dir web run lint` — Oxlint.
+- PASS `git diff --check`.
+- NOT RUN — браузерное подключение к `/api/rpc`, изменение страницы из MCP с открытым UI, stale-revision ответ `-32009`, Origin rejection, переподключение после потери связи и runtime shutdown WebSocket. Автоматические tests не добавлялись и не запускались.
+- Для оставшегося runtime-плана F05 выполнить MCP transport/tool сценарии и F05-T04: журнал источника операции, отключение MCP и Undo.

@@ -6,21 +6,21 @@ import {
 } from "@/entities/component-catalog";
 import {
   countPageNodes,
+  connectPage,
   createPage,
   findNodeLocation,
   hasPageDragPayload,
   insertPageNode,
   listPages,
-  loadPage,
   movePageNode,
   readPageDragPayload,
   removePageNode,
-  savePage,
+  PageRPCError,
   setPageNodeAutoLayout,
   setPageDragPayload,
   updatePageNode,
 } from "@/entities/page";
-import type { Dimension, NodeDropTarget, PageDocument, PageDragPayload, PageNode, PageSummary } from "@/entities/page";
+import type { Dimension, NodeDropTarget, PageConnectionStatus, PageDocument, PageDragPayload, PageNode, PageRealtimeSession, PageSummary } from "@/entities/page";
 import { ComponentPalette } from "@/widgets/component-palette";
 import { PageInspector } from "@/widgets/page-inspector";
 
@@ -475,11 +475,13 @@ export function HomePage() {
   const [isPageLoading, setIsPageLoading] = useState(Boolean(route.pageID));
   const [isCreatingPage, setIsCreatingPage] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [connectionStatus, setConnectionStatus] = useState<PageConnectionStatus>("disconnected");
   const [pageListError, setPageListError] = useState("");
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
   const pageRef = useRef<PageDocument | null>(null);
   const selectedNodeIDRef = useRef("");
+  const pageRealtimeRef = useRef<PageRealtimeSession | null>(null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
   function selectNode(nodeID: string) {
@@ -531,29 +533,64 @@ export function HomePage() {
     }
     if (!route.pageID) {
       setIsPageLoading(false);
+      setConnectionStatus("disconnected");
       return () => {
         active = false;
       };
     }
 
     setIsPageLoading(true);
-    loadPage(route.pageID)
-      .then((loadedPage) => {
-        if (!active) return;
-        pageRef.current = loadedPage;
-        setPage(loadedPage);
-        selectNode(loadedPage.nodes[0]?.id ?? "");
+    const pageID = route.pageID;
+    const session = connectPage(pageID, {
+      onStatus: (status) => {
+        if (active) setConnectionStatus(status);
+      },
+      onPage: (updatedPage, source) => {
+        if (!active || updatedPage.id !== pageID) return;
+        setPages((currentPages) => {
+          const summary = { id: updatedPage.id, name: updatedPage.name, updatedAt: updatedPage.updatedAt };
+          const found = currentPages.some((item) => item.id === updatedPage.id);
+          return (found
+            ? currentPages.map((item) => item.id === updatedPage.id ? summary : item)
+            : [...currentPages, summary]
+          ).sort((left, right) => left.name.localeCompare(right.name));
+        });
+        const current = pageRef.current;
+        if (current?.id === updatedPage.id && current.revision >= updatedPage.revision) return;
+        pageRef.current = updatedPage;
+        setPage(updatedPage);
+        const selectedID = selectedNodeIDRef.current;
+        const selectionStillExists = selectedID && findNodeLocation(updatedPage.nodes, selectedID);
+        const nextSelection = selectionStillExists ? selectedID : updatedPage.nodes[0]?.id ?? "";
+        selectedNodeIDRef.current = nextSelection;
+        setSelectedNodeID(nextSelection);
+        if (current?.id === updatedPage.id && source !== "snapshot") {
+          setAnnouncement(source === "mcp"
+            ? "Страница обновлена через MCP"
+            : "Загружена новая версия страницы");
+        }
+      },
+    });
+    pageRealtimeRef.current = session;
+    session.ready
+      .then(() => {
+        if (active) {
+          setIsPageLoading(false);
+          setError("");
+        }
       })
       .catch((cause: unknown) => {
-        if (active) setError(cause instanceof Error ? cause.message : "Не удалось открыть страницу");
-      })
-      .finally(() => {
-        if (active) setIsPageLoading(false);
+        if (active) {
+          setIsPageLoading(false);
+          setError(cause instanceof Error ? cause.message : "Не удалось открыть страницу");
+        }
       });
     return () => {
       active = false;
+      if (pageRealtimeRef.current === session) pageRealtimeRef.current = null;
+      session.close();
     };
-  }, [route]);
+  }, [route.pageID, route.valid]);
 
   function navigateToPage(pageID: string) {
     const nextURL = `/pages/${encodeURIComponent(pageID)}`;
@@ -604,8 +641,10 @@ export function HomePage() {
       setIsSaving(true);
       setError("");
       try {
-        const savedPage = await savePage(nextPage);
-        if (pageRef.current?.id === targetPageID) {
+        const session = pageRealtimeRef.current;
+        if (!session) throw new Error("Канал страницы отключён. Дождитесь переподключения и повторите действие.");
+        const { page: savedPage } = await session.save(nextPage);
+        if (pageRef.current?.id === targetPageID && pageRef.current.revision <= savedPage.revision) {
           pageRef.current = savedPage;
           setPage(savedPage);
         }
@@ -614,7 +653,8 @@ export function HomePage() {
         ));
         setAnnouncement(result.announcement);
       } catch (cause) {
-        if (pageRef.current?.id === targetPageID) {
+        const latestPage = pageRef.current;
+        if (latestPage?.id === targetPageID && latestPage.revision <= current.revision) {
           pageRef.current = current;
           setPage(current);
           selectNode(
@@ -623,7 +663,11 @@ export function HomePage() {
               : current.nodes[0]?.id ?? "",
           );
         }
-        setError(cause instanceof Error ? cause.message : "Не удалось сохранить страницу");
+        if (cause instanceof PageRPCError && cause.code === -32009) {
+          setError("Страница уже изменилась в другом соединении. Загружена актуальная версия; ваше последнее действие не применено.");
+        } else {
+          setError(cause instanceof Error ? cause.message : "Не удалось сохранить страницу");
+        }
       } finally {
         setIsSaving(false);
       }
@@ -779,8 +823,8 @@ export function HomePage() {
             {isCreatingPage ? "Создаём…" : "Новая страница"}
           </button>
         </div>
-        <span className="w-full text-right text-xs text-neutral-600 sm:w-auto">
-          {isSaving ? "Сохранение…" : page ? "Сохранено локально" : "Локальное рабочее пространство"}
+        <span role="status" aria-live="polite" className="w-full text-right text-xs text-neutral-600 sm:w-auto">
+          {isSaving ? "Сохранение…" : connectionStatus === "connected" ? "Синхронизация активна" : connectionStatus === "connecting" ? "Подключение…" : page ? "Связь потеряна · переподключение" : "Локальное рабочее пространство"}
         </span>
       </header>
 

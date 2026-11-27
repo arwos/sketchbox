@@ -1,6 +1,7 @@
 package sketch
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -9,6 +10,11 @@ import (
 )
 
 func (c *Controller) SavePage(routeID string, page documents.Page) (documents.Page, error) {
+	return c.SavePageFrom(routeID, page, "ui")
+}
+
+// SavePageFrom validates and persists a page, then publishes successful writes.
+func (c *Controller) SavePageFrom(routeID string, page documents.Page, source string) (documents.Page, error) {
 	routeID = strings.TrimSpace(routeID)
 	page.ID = strings.TrimSpace(page.ID)
 	page.Name = strings.TrimSpace(page.Name)
@@ -25,7 +31,11 @@ func (c *Controller) SavePage(routeID string, page documents.Page) (documents.Pa
 	if _, err := c.store.Load(page.ID); err != nil {
 		return documents.Page{}, err
 	}
-	return c.store.Save(page)
+	saved, err := c.store.Save(page)
+	if err == nil || errors.Is(err, documents.ErrIndexSyncAfterSave) {
+		c.publish("page.updated", source, saved)
+	}
+	return saved, err
 }
 
 func validateComponentNodes(nodes []documents.Node, path string) error {

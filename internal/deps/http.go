@@ -9,17 +9,21 @@ import (
 	"github.com/arwos/sketchbox/internal/settings"
 	"github.com/arwos/sketchbox/internal/transport/handlers/api"
 	mcphandler "github.com/arwos/sketchbox/internal/transport/handlers/mcp"
+	rpcws "github.com/arwos/sketchbox/internal/transport/handlers/rpcws"
 	"github.com/arwos/sketchbox/internal/webui"
 )
 
 // HTTPHandler composes the user interface, page API, and optional MCP endpoint.
 type HTTPHandler struct {
-	mux *http.ServeMux
-	mcp *mcphandler.Handler
+	mux    *http.ServeMux
+	mcp    *mcphandler.Handler
+	rpc    *rpcws.Handler
+	events *sketch.EventHub
 }
 
 func NewHTTPHandler(store *documents.Store, configuration settings.Settings) (*HTTPHandler, error) {
-	pageController, err := sketch.NewController(store)
+	events := sketch.NewEventHub()
+	pageController, err := sketch.NewController(store, events)
 	if err != nil {
 		return nil, err
 	}
@@ -30,12 +34,20 @@ func NewHTTPHandler(store *documents.Store, configuration settings.Settings) (*H
 
 	mux := http.NewServeMux()
 	api.RegisterPageRoutes(mux, pageController)
+	websocketEndpoint, err := rpcws.NewHandler(pageController, events, []string{
+		fmt.Sprintf("http://127.0.0.1:%d", configuration.Port),
+		fmt.Sprintf("http://localhost:%d", configuration.Port),
+	})
+	if err != nil {
+		return nil, err
+	}
+	mux.Handle("GET "+rpcws.EndpointPath, websocketEndpoint)
 	mux.Handle("/api", http.NotFoundHandler())
 	mux.Handle("/api/", http.NotFoundHandler())
-	handler := &HTTPHandler{mux: mux}
+	handler := &HTTPHandler{mux: mux, rpc: websocketEndpoint, events: events}
 	if configuration.MCPEnabled {
 		port := configuration.Port
-		mcpEndpoint, err := mcphandler.NewHandler(store, []string{
+		mcpEndpoint, err := mcphandler.NewHandler(pageController, []string{
 			fmt.Sprintf("http://127.0.0.1:%d", port),
 			fmt.Sprintf("http://localhost:%d", port),
 		})
@@ -58,7 +70,16 @@ func (handler *HTTPHandler) ServeHTTP(writer http.ResponseWriter, request *http.
 
 // Close releases long-lived transport resources owned by the composed handler.
 func (handler *HTTPHandler) Close() {
-	if handler != nil && handler.mcp != nil {
+	if handler == nil {
+		return
+	}
+	if handler.rpc != nil {
+		handler.rpc.Close()
+	}
+	if handler.events != nil {
+		handler.events.Close()
+	}
+	if handler.mcp != nil {
 		handler.mcp.Close()
 	}
 }

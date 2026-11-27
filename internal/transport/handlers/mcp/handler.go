@@ -25,10 +25,9 @@ type Handler struct {
 }
 
 // NewHandler constructs the MCP server and its HTTP transport.
-func NewHandler(store *documents.Store, allowedOrigins []string) (*Handler, error) {
-	controller, err := sketch.NewController(store)
-	if err != nil {
-		return nil, err
+func NewHandler(controller *sketch.Controller, allowedOrigins []string) (*Handler, error) {
+	if controller == nil {
+		return nil, errors.New("page controller is required")
 	}
 	server, err := mcpserver.New(mcpserver.ServerInfo{Name: "sketchbox", Version: "dev"})
 	if err != nil {
@@ -118,7 +117,7 @@ func registerTools(server *mcpserver.Server, controller *sketch.Controller) erro
 	}
 	if err := mcpserver.RegisterToolWithOptions(server, "create_page", "Create and persist an empty Sketchbox page with a unique stable ID.", createPageOptions,
 		func(_ context.Context, input *createPageInput) (*createPageOutput, error) {
-			page, err := controller.CreatePage(input.Name)
+			page, err := controller.CreatePageFrom(input.Name, "mcp")
 			indexStale := errors.Is(err, documents.ErrIndexSyncAfterSave)
 			if err != nil && !indexStale {
 				return nil, err
@@ -155,7 +154,7 @@ func registerTools(server *mcpserver.Server, controller *sketch.Controller) erro
 			if err != nil {
 				return &mutatePageOutput{Success: false, Error: err.Error()}, nil
 			}
-			page, err := controller.MutatePage(ctx, input.PageID, input.ExpectedRevision, mutations)
+			page, err := controller.MutatePageFrom(ctx, input.PageID, input.ExpectedRevision, mutations, "mcp")
 			indexStale := errors.Is(err, documents.ErrIndexSyncAfterSave)
 			if err != nil && !indexStale {
 				if errors.Is(err, documents.ErrRevisionConflict) {
