@@ -500,7 +500,7 @@ export function HomePage() {
   const [pageActivity, setPageActivity] = useState<PageActivity[]>([]);
   const [undoAvailable, setUndoAvailable] = useState(false);
   const [isUndoing, setIsUndoing] = useState(false);
-  const [isDisablingMCP, setIsDisablingMCP] = useState(false);
+  const [isChangingMCP, setIsChangingMCP] = useState(false);
   const [pageListError, setPageListError] = useState("");
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
@@ -664,18 +664,19 @@ export function HomePage() {
     }
   }
 
-  async function handleDisableMCP() {
+  async function handleToggleMCP() {
     const session = pageRealtimeRef.current;
-    if (!session || !mcpEnabled) return;
-    setIsDisablingMCP(true);
+    if (!session || mcpEnabled === null) return;
+    const nextEnabled = !mcpEnabled;
+    setIsChangingMCP(true);
     setError("");
     try {
-      await session.disableMCP();
-      setAnnouncement("MCP отключён до следующего запуска Sketchbox");
+      await session.setMCPEnabled(nextEnabled);
+      setAnnouncement(`MCP ${nextEnabled ? "включён" : "отключён"} до следующего запуска Sketchbox`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Не удалось отключить MCP");
+      setError(cause instanceof Error ? cause.message : "Не удалось изменить состояние MCP");
     } finally {
-      setIsDisablingMCP(false);
+      setIsChangingMCP(false);
     }
   }
 
@@ -912,18 +913,31 @@ export function HomePage() {
       {page ? (
         <section aria-label="Активность и действия страницы" className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-300 bg-white px-3 py-2 sm:px-5">
           <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-neutral-700">
-            <span className="font-medium">MCP: {mcpEnabled === null ? "проверяется…" : mcpEnabled ? "включён" : "отключён"}</span>
-            {mcpEnabled ? (
-              <button
-                type="button"
-                onClick={handleDisableMCP}
-                disabled={isDisablingMCP || connectionStatus !== "connected"}
-                className="min-h-11 rounded-md border border-neutral-400 px-3 text-xs font-medium text-neutral-900 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+            <span className="font-medium">MCP</span>
+            <button
+              type="button"
+              role="switch"
+              aria-label="MCP"
+              aria-checked={mcpEnabled === true}
+              aria-busy={mcpEnabled === null || isChangingMCP}
+              onClick={handleToggleMCP}
+              disabled={mcpEnabled === null || isChangingMCP || connectionStatus !== "connected"}
+              className="inline-flex min-h-11 items-center rounded-md px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <span
+                aria-hidden="true"
+                className={`relative h-6 w-11 rounded-full border border-neutral-500 transition-colors duration-150 ${mcpEnabled ? "bg-neutral-950" : "bg-neutral-200"}`}
               >
-                {isDisablingMCP ? "Отключаем…" : "Отключить MCP"}
-              </button>
-            ) : null}
-            <span className="text-neutral-500">MCP-изменения применяются сразу</span>
+                <span
+                  className={`absolute left-0.5 top-0.5 size-5 rounded-full border border-neutral-500 bg-white transition-transform duration-150 ${mcpEnabled ? "translate-x-5" : "translate-x-0"}`}
+                />
+              </span>
+            </button>
+            <span className="min-w-16 text-neutral-700" role="status" aria-live="polite">
+              {isChangingMCP ? "переключение…" : mcpEnabled === null ? "проверяется…" : mcpEnabled ? "включён" : "отключён"}
+            </span>
+            {mcpEnabled ? <span className="text-neutral-500">MCP-изменения применяются сразу</span> : null}
+            <span className="text-neutral-500">Состояние тумблера действует до перезапуска</span>
           </div>
           <div className="flex items-center gap-2">
             <button

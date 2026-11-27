@@ -32,9 +32,10 @@ const (
 	mcpStateNotification    = "mcp/status_changed"
 )
 
-// MCPControl lets the local editor inspect and disable the current MCP endpoint.
+// MCPControl lets the local editor inspect and change the current MCP endpoint.
 type MCPControl interface {
 	IsEnabled() bool
+	Enable() error
 	Disable() bool
 }
 
@@ -332,6 +333,17 @@ func (client *rpcConnection) dispatch(request rpcRequest) (any, *rpcError, func(
 	case "mcp/status":
 		if err := decodeParams(request.Params, &struct{}{}); err != nil {
 			return nil, invalidParams(err), nil
+		}
+		return map[string]any{"enabled": client.mcpEnabled()}, nil, nil
+	case "mcp/enable":
+		if err := decodeParams(request.Params, &struct{}{}); err != nil {
+			return nil, invalidParams(err), nil
+		}
+		if client.handler.mcp == nil {
+			return nil, &rpcError{Code: -32000, Message: "Управление MCP недоступно."}, nil
+		}
+		if err := client.handler.mcp.Enable(); err != nil {
+			return nil, &rpcError{Code: -32000, Message: fmt.Sprintf("Не удалось включить MCP: %v", err)}, nil
 		}
 		return map[string]any{"enabled": client.mcpEnabled()}, nil, nil
 	case "mcp/disable":

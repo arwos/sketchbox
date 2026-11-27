@@ -30,7 +30,7 @@ export interface PageRealtimeSession {
   readonly ready: Promise<PageDocument>;
   save(page: PageDocument): Promise<PageSaveResult>;
   undo(expectedRevision: number): Promise<PageUndoResult>;
-  disableMCP(): Promise<boolean>;
+  setMCPEnabled(enabled: boolean): Promise<boolean>;
   close(): void;
 }
 
@@ -273,15 +273,17 @@ export function connectPage(pageID: string, callbacks: PageRealtimeCallbacks): P
       callbacks.onPage(page, "ui", activity, undoAvailable);
       return { page, indexStale: result.indexStale === true, activity, undoAvailable };
     },
-    async disableMCP() {
+    async setMCPEnabled(enabled) {
       const activeSocket = socket;
       if (!activeSocket) {
         throw new Error("Нет соединения с сервером. Дождитесь переподключения и повторите действие.");
       }
-      const result = await call(activeSocket, "mcp/disable", {}) as { enabled?: boolean } | undefined;
-      const enabled = result?.enabled === true;
-      callbacks.onMCPStatus(enabled);
-      return enabled;
+      const method = enabled ? "mcp/enable" : "mcp/disable";
+      const result = await call(activeSocket, method, {}) as { enabled?: boolean } | undefined;
+      if (typeof result?.enabled !== "boolean") throw new Error("Сервер не вернул состояние MCP.");
+      callbacks.onMCPStatus(result.enabled);
+      if (result.enabled !== enabled) throw new Error("Сервер не смог изменить состояние MCP.");
+      return result.enabled;
     },
     close() {
       if (closed) return;

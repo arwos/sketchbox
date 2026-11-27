@@ -34,17 +34,17 @@ func NewHTTPHandler(store *documents.Store, configuration settings.Settings) (*H
 
 	mux := http.NewServeMux()
 	api.RegisterPageRoutes(mux, pageController)
-	var mcpEndpoint *mcphandler.Handler
-	if configuration.MCPEnabled {
-		mcpEndpoint, err = mcphandler.NewHandler(pageController, []string{
-			fmt.Sprintf("http://127.0.0.1:%d", configuration.Port),
-			fmt.Sprintf("http://localhost:%d", configuration.Port),
-		})
-		if err != nil {
-			return nil, err
-		}
+	allowedMCPOrigins := []string{
+		fmt.Sprintf("http://127.0.0.1:%d", configuration.Port),
+		fmt.Sprintf("http://localhost:%d", configuration.Port),
 	}
-	mcpControl := newMCPGate(configuration.MCPEnabled, mcpEndpoint, events)
+	mcpControl, err := newMCPGate(configuration.MCPEnabled, func() (*mcphandler.Handler, error) {
+		return mcphandler.NewHandler(pageController, allowedMCPOrigins)
+	}, events)
+	if err != nil {
+		events.Close()
+		return nil, err
+	}
 	websocketEndpoint, err := rpcws.NewHandler(pageController, events, mcpControl, []string{
 		fmt.Sprintf("http://127.0.0.1:%d", configuration.Port),
 		fmt.Sprintf("http://localhost:%d", configuration.Port),

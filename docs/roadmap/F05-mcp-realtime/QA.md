@@ -49,3 +49,13 @@
 - PASS `GOCACHE=/tmp/sketchbox-fix-gocache go build -o /tmp/sketchbox-fix-build ./cmd/sketchbox` — Go binary собран после frontend build; Go вывел предупреждение о недоступной записи stat cache в read-only GVM cache, команда завершилась кодом 0.
 - PASS `git diff --check`.
 - NOT RUN — автоматические tests и runtime-повтор создания новой страницы после исправления.
+
+## F05-T05 — тумблер MCP
+
+- PASS `gofmt -w internal/deps/mcp_gate.go internal/deps/http.go internal/transport/handlers/rpcws/handler.go`.
+- PASS `pnpm --dir web run build` — TypeScript и production Vite build.
+- PASS `pnpm --dir web run lint` — Oxlint.
+- PASS `GOCACHE=/tmp/sketchbox-f05-t05-gocache go build -o /tmp/sketchbox-f05-t05-build ./cmd/sketchbox` — Go-бинарник собран; Go не смог записать stat cache в read-only каталог GVM, завершение с кодом 0.
+- PASS `git diff --check`.
+- NOT RUN — runtime-сценарий: запустить с `mcp_enabled false`, включить MCP тумблером и подключить MCP-клиент; выключить и проверить 404 на `/mcp`; проверить обновление индикатора во второй вкладке и возврат исходного состояния после перезапуска.
+- NOT RUN — автоматические tests не добавлялись и не запускались.
