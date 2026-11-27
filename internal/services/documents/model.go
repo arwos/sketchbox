@@ -398,40 +398,50 @@ func validateLayout(ctx context.Context, v *validate.Validator, input layoutVali
 			return err
 		}
 	}
-	if !l.AutoLayout {
-		if l.Direction != "" || l.Gap != nil || l.Padding != nil || l.AlignItems != "" || l.JustifyContent != "" {
-			return fmt.Errorf("%s: flow settings require autoLayout=true", input.path)
+	if l.Direction != "" && l.Direction != FlowRow && l.Direction != FlowColumn {
+		return fmt.Errorf("%s.direction: must be %q or %q", input.path, FlowRow, FlowColumn)
+	}
+	if l.Gap != nil {
+		if err := require(ctx, v, "dimension", dimensionValidation{value: *l.Gap, kind: dimensionSpacing}, input.path+".gap"); err != nil {
+			return err
 		}
+	}
+	if l.Padding != nil {
+		for _, side := range []struct {
+			name  string
+			value Dimension
+		}{
+			{"top", l.Padding.Top}, {"right", l.Padding.Right}, {"bottom", l.Padding.Bottom}, {"left", l.Padding.Left},
+		} {
+			if err := require(ctx, v, "dimension", dimensionValidation{value: side.value, kind: dimensionSpacing}, input.path+".padding."+side.name); err != nil {
+				return err
+			}
+		}
+	}
+	if l.AlignItems != "" && l.AlignItems != AlignStart && l.AlignItems != AlignCenter && l.AlignItems != AlignEnd && l.AlignItems != AlignStretch {
+		return fmt.Errorf("%s.alignItems: unsupported alignment %q", input.path, l.AlignItems)
+	}
+	switch l.JustifyContent {
+	case "", JustifyStart, JustifyCenter, JustifyEnd, JustifySpaceBetween, JustifySpaceAround, JustifySpaceEvenly:
+	default:
+		return fmt.Errorf("%s.justifyContent: unsupported distribution %q", input.path, l.JustifyContent)
+	}
+	if !l.AutoLayout {
 		return nil
 	}
-	if l.Direction != FlowRow && l.Direction != FlowColumn {
+	if l.Direction == "" {
 		return fmt.Errorf("%s.direction: must be %q or %q", input.path, FlowRow, FlowColumn)
 	}
 	if l.Gap == nil {
 		return fmt.Errorf("%s.gap: required when autoLayout=true", input.path)
 	}
-	if err := require(ctx, v, "dimension", dimensionValidation{value: *l.Gap, kind: dimensionSpacing}, input.path+".gap"); err != nil {
-		return err
-	}
 	if l.Padding == nil {
 		return fmt.Errorf("%s.padding: required when autoLayout=true", input.path)
 	}
-	for _, side := range []struct {
-		name  string
-		value Dimension
-	}{
-		{"top", l.Padding.Top}, {"right", l.Padding.Right}, {"bottom", l.Padding.Bottom}, {"left", l.Padding.Left},
-	} {
-		if err := require(ctx, v, "dimension", dimensionValidation{value: side.value, kind: dimensionSpacing}, input.path+".padding."+side.name); err != nil {
-			return err
-		}
-	}
-	if l.AlignItems != AlignStart && l.AlignItems != AlignCenter && l.AlignItems != AlignEnd && l.AlignItems != AlignStretch {
+	if l.AlignItems == "" {
 		return fmt.Errorf("%s.alignItems: unsupported alignment %q", input.path, l.AlignItems)
 	}
-	switch l.JustifyContent {
-	case JustifyStart, JustifyCenter, JustifyEnd, JustifySpaceBetween, JustifySpaceAround, JustifySpaceEvenly:
-	default:
+	if l.JustifyContent == "" {
 		return fmt.Errorf("%s.justifyContent: unsupported distribution %q", input.path, l.JustifyContent)
 	}
 	return nil

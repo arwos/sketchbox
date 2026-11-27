@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
 import {
   createDefaultProps,
   getComponentDefinition,
@@ -16,10 +16,13 @@ import {
   readPageDragPayload,
   removePageNode,
   savePage,
+  setPageNodeAutoLayout,
   setPageDragPayload,
+  updatePageNode,
 } from "@/entities/page";
-import type { NodeDropTarget, PageDocument, PageDragPayload, PageNode, PageSummary } from "@/entities/page";
+import type { Dimension, NodeDropTarget, PageDocument, PageDragPayload, PageNode, PageSummary } from "@/entities/page";
 import { ComponentPalette } from "@/widgets/component-palette";
+import { PageInspector } from "@/widgets/page-inspector";
 
 interface PageRoute {
   pageID: string | null;
@@ -117,18 +120,6 @@ function nextPageName(pages: readonly PageSummary[]): string {
     const name = number === 1 ? "Новый прототип" : `Новый прототип ${number}`;
     if (!names.has(name.toLocaleLowerCase())) return name;
     number += 1;
-  }
-}
-
-function displayProperty(value: unknown): string {
-  if (typeof value === "string") return value || "—";
-  if (typeof value === "boolean") return value ? "Включено" : "Выключено";
-  if (typeof value === "number") return String(value);
-  if (value === null || value === undefined) return "—";
-  try {
-    return JSON.stringify(value) ?? "—";
-  } catch {
-    return "—";
   }
 }
 
@@ -346,43 +337,22 @@ function LayerActions({
   );
 }
 
-function PageInspector({ node }: { node: PageNode | null }) {
-  const definition = node ? getComponentDefinition(node.type) : undefined;
-  if (!node) {
-    return <p className="mt-4 text-sm leading-6 text-neutral-600">Выберите слой, чтобы посмотреть его свойства.</p>;
-  }
-  return (
-    <div className="mt-4 space-y-4">
-      <div className="min-w-0 border-b border-neutral-200 pb-3">
-        <p className="truncate text-sm font-medium text-neutral-950">{definition?.displayName ?? "Неизвестный компонент"}</p>
-        <code className="mt-1 block break-all font-mono text-xs text-neutral-600">{node.type}</code>
-      </div>
-      <dl className="m-0 space-y-2">
-        {definition?.properties.map((property) => (
-          <div key={property.key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] gap-2 border-b border-neutral-100 pb-2">
-            <dt className="min-w-0 text-xs text-neutral-600">{property.label}</dt>
-            <dd className="m-0 min-w-0 break-words text-right text-xs text-neutral-900">
-              {displayProperty(node.props[property.key])}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <div className="space-y-1 border-t border-neutral-200 pt-3 text-xs text-neutral-600">
-        <p className="break-all">ID: {node.id}</p>
-        <p>Auto Layout: {node.layout.autoLayout ? "Включён" : "Выключен"}</p>
-      </div>
-      <p className="text-xs leading-5 text-neutral-600">Настройка значений доступна в инспекторе следующего этапа.</p>
-    </div>
-  );
+function dimensionToCSS(value: Dimension | undefined, fallback: Dimension): string {
+  const dimension = value ?? fallback;
+  if (dimension.unit === "vw") return `${dimension.value}cqw`;
+  if (dimension.unit === "vh") return `${dimension.value}cqh`;
+  return `${dimension.value}${dimension.unit}`;
 }
 
 function CanvasNode({
   node,
+  parentAutoLayout,
   selectedNodeID,
   onSelect,
   onDropPayload,
 }: {
   node: PageNode;
+  parentAutoLayout: boolean;
   selectedNodeID: string;
   onSelect: (id: string) => void;
   onDropPayload: (payload: PageDragPayload, target: NodeDropTarget) => void;
@@ -390,6 +360,36 @@ function CanvasNode({
   const [dropPlacement, setDropPlacement] = useState<DropPlacement | null>(null);
   const definition = getComponentDefinition(node.type);
   const selected = selectedNodeID === node.id;
+  const nodeStyle: CSSProperties = {
+    position: parentAutoLayout ? "relative" : "absolute",
+    left: parentAutoLayout ? undefined : dimensionToCSS(node.layout.x, { value: 0, unit: "%" }),
+    top: parentAutoLayout ? undefined : dimensionToCSS(node.layout.y, { value: 0, unit: "em" }),
+    width: dimensionToCSS(node.layout.width, { value: 100, unit: "%" }),
+    height: dimensionToCSS(node.layout.height, { value: 10, unit: "em" }),
+    flexShrink: 0,
+  };
+  const childLayoutStyle: CSSProperties = node.layout.autoLayout
+    ? {
+        position: "relative",
+        display: "flex",
+        flex: "1 1 auto",
+        flexDirection: node.layout.direction ?? "column",
+        gap: dimensionToCSS(node.layout.gap, { value: 1, unit: "em" }),
+        paddingTop: dimensionToCSS(node.layout.padding?.top, { value: 1, unit: "em" }),
+        paddingRight: dimensionToCSS(node.layout.padding?.right, { value: 1, unit: "em" }),
+        paddingBottom: dimensionToCSS(node.layout.padding?.bottom, { value: 1, unit: "em" }),
+        paddingLeft: dimensionToCSS(node.layout.padding?.left, { value: 1, unit: "em" }),
+        alignItems: node.layout.alignItems === "start" ? "flex-start" : node.layout.alignItems === "end" ? "flex-end" : node.layout.alignItems ?? "stretch",
+        justifyContent: node.layout.justifyContent === "start" ? "flex-start" : node.layout.justifyContent === "end" ? "flex-end" : node.layout.justifyContent ?? "flex-start",
+        minHeight: "4rem",
+        minWidth: 0,
+      }
+    : {
+        position: "relative",
+        flex: "1 1 auto",
+        minHeight: "4rem",
+        minWidth: 0,
+      };
 
   function handleInsideDragOver(event: DragEvent<HTMLDivElement>) {
     if (!hasPageDragPayload(event.dataTransfer) || !acceptsChildren(node)) return;
@@ -410,6 +410,7 @@ function CanvasNode({
   return (
     <article
       draggable
+      style={nodeStyle}
       onClick={(event) => {
         event.stopPropagation();
         onSelect(node.id);
@@ -439,7 +440,7 @@ function CanvasNode({
         setDropPlacement(null);
         onDropPayload(payload, target);
       }}
-      className={`min-w-0 cursor-grab rounded-md border p-2 active:cursor-grabbing ${selected ? "border-neutral-900 ring-1 ring-neutral-900" : "border-neutral-300"} ${dropPlacementClass(dropPlacement)}`}
+      className={`flex min-w-0 flex-col cursor-grab rounded-md border p-2 active:cursor-grabbing ${selected ? "border-neutral-900 ring-1 ring-neutral-900" : "border-neutral-300"} ${dropPlacementClass(dropPlacement)}`}
     >
       <div className="mb-2 flex min-h-11 items-center justify-between gap-2 px-1">
         <span className="min-w-0 truncate text-xs font-medium text-neutral-800">{definition?.displayName ?? node.type}</span>
@@ -456,26 +457,24 @@ function CanvasNode({
         </button>
       </div>
       <WireframePreview componentId={node.type} properties={node.props} />
-      {node.children.length > 0 ? (
-        <div className="mt-3 border-t border-dashed border-neutral-300 pt-3">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.1em] text-neutral-500">Вложенные элементы</p>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {node.children.map((child) => (
-              <CanvasNode key={child.id} node={child} selectedNodeID={selectedNodeID} onSelect={onSelect} onDropPayload={onDropPayload} />
-            ))}
-          </div>
-        </div>
-      ) : null}
-      {acceptsChildren(node) ? (
+      {node.children.length > 0 || acceptsChildren(node) ? (
         <div
           onDragOver={handleInsideDragOver}
           onDragLeave={(event) => {
             if (dragLeftTarget(event)) setDropPlacement(null);
           }}
           onDrop={handleInsideDrop}
-          className={`mt-3 grid min-h-11 place-items-center rounded border border-dashed px-2 py-2 text-center text-xs ${dropPlacement === "inside" ? "border-neutral-900 bg-neutral-100 text-neutral-950" : "border-neutral-300 text-neutral-600"}`}
+          style={childLayoutStyle}
+          className={`mt-3 rounded border border-dashed border-neutral-300 ${dropPlacement === "inside" ? "bg-neutral-100 text-neutral-950" : "text-neutral-600"}`}
         >
-          Перетащите компонент или слой сюда, чтобы вложить
+          {node.children.map((child) => (
+            <CanvasNode key={child.id} node={child} parentAutoLayout={node.layout.autoLayout} selectedNodeID={selectedNodeID} onSelect={onSelect} onDropPayload={onDropPayload} />
+          ))}
+          {acceptsChildren(node) && node.children.length === 0 ? (
+            <div className="grid min-h-11 flex-1 place-items-center px-2 py-2 text-center text-xs">
+              Перетащите компонент или слой сюда, чтобы вложить
+            </div>
+          ) : null}
         </div>
       ) : null}
     </article>
@@ -703,6 +702,49 @@ export function HomePage() {
     }, "Элемент уже удалён.");
   }
 
+  function updateNodeLayout(nodeID: string, layoutUpdate: Partial<PageNode["layout"]>) {
+    enqueuePageMutation((current) => {
+      const location = findNodeLocation(current.nodes, nodeID);
+      if (!location) return null;
+      const nodes = updatePageNode(current.nodes, nodeID, (node) => ({
+        ...node,
+        layout: { ...node.layout, ...layoutUpdate },
+      }));
+      return nodes ? { nodes, announcement: "Настройки layout сохранены" } : null;
+    }, "Слой уже удалён.");
+  }
+
+  function updateNodeProperty(nodeID: string, property: string, value: string | number | boolean) {
+    enqueuePageMutation((current) => {
+      const location = findNodeLocation(current.nodes, nodeID);
+      if (!location || location.node.props[property] === value) return null;
+      const nodes = updatePageNode(current.nodes, nodeID, (node) => ({
+        ...node,
+        props: { ...node.props, [property]: value },
+      }));
+      return nodes ? { nodes, announcement: "Свойство элемента сохранено" } : null;
+    }, "Свойство не изменилось.");
+  }
+
+  function toggleNodeAutoLayout(nodeID: string, autoLayout: boolean) {
+    const current = pageRef.current;
+    const location = current ? findNodeLocation(current.nodes, nodeID) : null;
+    if (!location || location.node.layout.autoLayout === autoLayout) return;
+    if (autoLayout && location.node.children.some((child) => child.layout.x !== undefined || child.layout.y !== undefined)) {
+      const confirmed = window.confirm(
+        "Включение Auto Layout очистит свободные координаты x/y вложенных элементов. Ширина, высота, их единицы и настройки layout сохранятся. Продолжить?",
+      );
+      if (!confirmed) return;
+    }
+    enqueuePageMutation((latest) => {
+      const nodes = setPageNodeAutoLayout(latest.nodes, nodeID, autoLayout);
+      return nodes ? {
+        nodes,
+        announcement: autoLayout ? "Auto Layout включён" : "Auto Layout выключен",
+      } : null;
+    }, "Слой уже удалён.");
+  }
+
   function handleCanvasDragOver(event: DragEvent<HTMLElement>) {
     if (!hasPageDragPayload(event.dataTransfer)) return;
     event.preventDefault();
@@ -717,7 +759,9 @@ export function HomePage() {
     handlePageDrop(payload, { kind: "root" });
   }
 
-  const selectedNode = page && selectedNodeID ? findNodeLocation(page.nodes, selectedNodeID)?.node ?? null : null;
+  const selectedLocation = page && selectedNodeID ? findNodeLocation(page.nodes, selectedNodeID) : null;
+  const selectedNode = selectedLocation?.node ?? null;
+  const selectedParent = page && selectedLocation?.parentID ? findNodeLocation(page.nodes, selectedLocation.parentID)?.node ?? null : null;
   const routePageMissingFromList = route.pageID && page && !pages.some((summary) => summary.id === route.pageID);
 
   return (
@@ -827,9 +871,13 @@ export function HomePage() {
                     </div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                  <div
+                    aria-label="Холст прототипа"
+                    className="relative w-full overflow-auto rounded-sm border border-neutral-300 bg-white"
+                    style={{ height: "68vh", minHeight: "36rem", maxHeight: "calc(100vh - 12rem)", containerType: "size" }}
+                  >
                     {page.nodes.map((node) => (
-                      <CanvasNode key={node.id} node={node} selectedNodeID={selectedNodeID} onSelect={selectNode} onDropPayload={handlePageDrop} />
+                      <CanvasNode key={node.id} node={node} parentAutoLayout={false} selectedNodeID={selectedNodeID} onSelect={selectNode} onDropPayload={handlePageDrop} />
                     ))}
                   </div>
                 )}
@@ -854,9 +902,15 @@ export function HomePage() {
           <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
         </main>
 
-        <aside aria-label="Инспектор страницы" className="border-t border-neutral-300 bg-white p-4 md:border-l md:border-t-0">
+        <aside aria-label="Инспектор страницы" className="max-h-[55vh] overflow-y-auto border-t border-neutral-300 bg-white p-4 md:sticky md:top-14 md:h-[calc(100vh-3.5rem)] md:max-h-none md:border-l md:border-t-0">
           <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-600">Инспектор</h2>
-          <PageInspector node={selectedNode} />
+          <PageInspector
+            node={selectedNode}
+            parentAutoLayout={Boolean(selectedParent?.layout.autoLayout)}
+            onUpdateLayout={updateNodeLayout}
+            onToggleAutoLayout={toggleNodeAutoLayout}
+            onUpdateProperty={updateNodeProperty}
+          />
         </aside>
       </div>
     </div>

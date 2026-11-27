@@ -98,6 +98,57 @@ export function countPageNodes(nodes: readonly PageNode[]): number {
   return nodes.reduce((count, node) => count + 1 + countPageNodes(node.children), 0);
 }
 
+export function updatePageNode(
+  nodes: readonly PageNode[],
+  nodeID: string,
+  update: (node: PageNode) => PageNode,
+): PageNode[] | null {
+  let changed = false;
+  const next = nodes.map((node) => {
+    if (node.id === nodeID) {
+      changed = true;
+      return update(node);
+    }
+    const children = updatePageNode(node.children, nodeID, update);
+    if (!children) return node;
+    changed = true;
+    return { ...node, children };
+  });
+  return changed ? next : null;
+}
+
+export function setPageNodeAutoLayout(
+  nodes: readonly PageNode[],
+  nodeID: string,
+  autoLayout: boolean,
+): PageNode[] | null {
+  return updatePageNode(nodes, nodeID, (node) => {
+    if (node.layout.autoLayout === autoLayout) return node;
+    const layout: PageNode["layout"] = autoLayout
+      ? {
+          ...node.layout,
+          autoLayout: true,
+          direction: node.layout.direction ?? "column",
+          gap: node.layout.gap ?? { value: 1, unit: "em" },
+          padding: node.layout.padding ?? {
+            top: { value: 1, unit: "em" },
+            right: { value: 1, unit: "em" },
+            bottom: { value: 1, unit: "em" },
+            left: { value: 1, unit: "em" },
+          },
+          alignItems: node.layout.alignItems ?? "stretch",
+          justifyContent: node.layout.justifyContent ?? "start",
+        }
+      : {
+          ...node.layout,
+          autoLayout: false,
+        };
+    const updatedParent = { ...node, layout };
+    const children = node.children.map((child, index) => prepareNodeForParent(child, updatedParent, index));
+    return { ...updatedParent, children };
+  });
+}
+
 function resolveTarget(
   nodes: readonly PageNode[],
   target: NodeDropTarget,

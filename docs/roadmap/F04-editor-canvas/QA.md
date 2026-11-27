@@ -31,3 +31,16 @@
 - PASS — code review UI-потока: component drag из палитры, node drag между холстом и слоями, drop before/inside/after/root, выбор и удаление доступны мышью; кнопки и Alt+стрелки/Delete обеспечивают клавиатурное управление.
 - NOT RUN — браузерная проверка drag-and-drop между контейнерами, порядка, удаления и клавиатурных команд.
 - NOT RUN — автоматизированные тесты; в этой задаче они не добавлялись и не запускались.
+
+### F04-T03 — инспектор и отображение layout
+
+- PASS `pnpm --dir web run build` — TypeScript typecheck и Vite production build завершились с кодом 0.
+- PASS `pnpm --dir web run lint` — Oxlint завершился с кодом 0.
+- PASS `GOCACHE=/tmp/sketchbox-gocache go build ./...` — Go-пакеты собраны, код 0; Go вывел некритичное предупреждение о read-only download stat cache в `/home/user/.gvm`.
+- PASS `GOCACHE=/tmp/sketchbox-gocache go vet ./...` — статический анализ Go завершился с кодом 0.
+- PASS `git diff --check` — проверка whitespace и конфликтных маркеров.
+- PASS — code review потока инспектора: props, layout и Auto Layout обновляют дерево документа и проходят через общую очередь сохранения; поля текста/чисел фиксируются при blur/Enter.
+- PASS — code review нормализации: включение Auto Layout подтверждает удаление заданных x/y у детей и сохраняет размеры/единицы; отключение создаёт недостающие координаты и оставляет настройки потока в документе неактивными.
+- PASS — code review отрисовки: свойства preview влияют на WireframePreview; свободное позиционирование применяет x/y и размеры; Auto Layout управляет flex direction, gap, padding и alignment; vw/vh привязаны к размеру холста.
+- NOT RUN — браузерная проверка редактирования полей, отображения разных режимов и подтверждения сброса координат.
+- NOT RUN — автоматизированные тесты; в этой задаче они не добавлялись и не запускались.
