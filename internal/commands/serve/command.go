@@ -20,10 +20,11 @@ func Run(ctx context.Context, configuration settings.Settings) (runErr error) {
 		runErr = errors.Join(runErr, store.Close())
 	}()
 
-	handler, err := deps.NewHTTPHandler(store)
+	handler, err := deps.NewHTTPHandler(store, configuration)
 	if err != nil {
 		return err
 	}
+	defer handler.Close()
 
 	server := &http.Server{
 		Addr:              configuration.HTTPAddress(),
@@ -43,6 +44,7 @@ func Run(ctx context.Context, configuration settings.Settings) (runErr error) {
 		}
 		return err
 	case <-ctx.Done():
+		handler.Close()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 

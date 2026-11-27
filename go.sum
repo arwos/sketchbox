@@ -1,7 +1,13 @@
+github.com/josharian/intern v1.0.0 h1:vlS4z54oSdjm0bgjRigI+G1HpF+tI+9rE5LLzOg8HmY=
+github.com/josharian/intern v1.0.0/go.mod h1:5DoeVV0s6jJacbCEi61lwdGj/aVlrQvzHFFd8Hwg//Y=
+github.com/mailru/easyjson v0.9.2 h1:dX8U45hQsZpxd80nLvDGihsQ/OxlvTkVUXH2r/8cb2M=
+github.com/mailru/easyjson v0.9.2/go.mod h1:1+xMtQp2MRNVL/V1bOzuP3aP8VNwRW55fQUto+XFtTU=
 github.com/mattn/go-sqlite3 v1.14.53 h1:mnTM0owzUMrKuLo+0w51NUiB0ir2Fo7kFXlPt/l3BGs=
 github.com/mattn/go-sqlite3 v1.14.53/go.mod h1:6JTjA44L93a0QCyJef5YvlPoKXntQPjzWv5gtm9sB6w=
 go.osspkg.com/bb v1.0.1 h1:AWyt2WUyHcyxbkAbiKHo69IPbm4Cvt9fWAcU0rpyRAs=
 go.osspkg.com/bb v1.0.1/go.mod h1:bh7v2dIXJC0ge8BZLsh10EFRbJSLjXCmxq4IwSogc58=
+go.osspkg.com/mcp v0.1.2 h1:QOo55G9VaNH0KLcSF33eCx7/2r0gIJJySNwzkzOldOo=
+go.osspkg.com/mcp v0.1.2/go.mod h1:/gWcxJAjnVPgcHrcw+lYjpD9uC4xe/YDRTVXAoFfbdo=
 go.osspkg.com/unic v1.0.2 h1:SZPNtglJHTZEjgq4tCFFZWPG4zz7NAbcCZOt4rzIHI8=
 go.osspkg.com/unic v1.0.2/go.mod h1:Erx2ezJPM/jcXQyxkcTexkcgB0rO4vtw4YORb8OpgBA=
 go.osspkg.com/validate v0.2.1 h1:GEVpUHQHqrIR6mQlqir2Pvcjc5I0aPtRUYauiU2Bg14=

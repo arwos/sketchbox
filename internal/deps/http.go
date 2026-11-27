@@ -1,15 +1,24 @@
 package deps
 
 import (
+	"fmt"
 	"net/http"
 
 	"github.com/arwos/sketchbox/internal/app/sketch"
 	"github.com/arwos/sketchbox/internal/services/documents"
+	"github.com/arwos/sketchbox/internal/settings"
 	"github.com/arwos/sketchbox/internal/transport/handlers/api"
+	mcphandler "github.com/arwos/sketchbox/internal/transport/handlers/mcp"
 	"github.com/arwos/sketchbox/internal/webui"
 )
 
-func NewHTTPHandler(store *documents.Store) (http.Handler, error) {
+// HTTPHandler composes the user interface, page API, and optional MCP endpoint.
+type HTTPHandler struct {
+	mux *http.ServeMux
+	mcp *mcphandler.Handler
+}
+
+func NewHTTPHandler(store *documents.Store, configuration settings.Settings) (*HTTPHandler, error) {
 	pageController, err := sketch.NewController(store)
 	if err != nil {
 		return nil, err
@@ -23,8 +32,33 @@ func NewHTTPHandler(store *documents.Store) (http.Handler, error) {
 	api.RegisterPageRoutes(mux, pageController)
 	mux.Handle("/api", http.NotFoundHandler())
 	mux.Handle("/api/", http.NotFoundHandler())
-	mux.Handle("/mcp", http.NotFoundHandler())
+	handler := &HTTPHandler{mux: mux}
+	if configuration.MCPEnabled {
+		port := configuration.Port
+		mcpEndpoint, err := mcphandler.NewHandler(store, []string{
+			fmt.Sprintf("http://127.0.0.1:%d", port),
+			fmt.Sprintf("http://localhost:%d", port),
+		})
+		if err != nil {
+			return nil, err
+		}
+		handler.mcp = mcpEndpoint
+		mux.Handle("/mcp", mcpEndpoint)
+	} else {
+		mux.Handle("/mcp", http.NotFoundHandler())
+	}
 	mux.Handle("/mcp/", http.NotFoundHandler())
 	mux.Handle("/", ui)
-	return mux, nil
+	return handler, nil
+}
+
+func (handler *HTTPHandler) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
+	handler.mux.ServeHTTP(writer, request)
+}
+
+// Close releases long-lived transport resources owned by the composed handler.
+func (handler *HTTPHandler) Close() {
+	if handler != nil && handler.mcp != nil {
+		handler.mcp.Close()
+	}
 }

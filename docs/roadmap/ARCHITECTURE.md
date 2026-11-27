@@ -1,6 +1,6 @@
 # Sketchbox — архитектура и дорожная карта
 
-Дата согласования: 2026-11-27. Состояние: план согласован; F01–F03 реализованы, F04-T01–F04 готовы, F05–F06 предстоят.
+Дата согласования: 2026-11-27. Состояние: план согласован; F01–F03 реализованы, F04-T01–T04 и F05-T01 готовы, F05-T02–T04 и F06 предстоят.
 
 ## Назначение и границы
 
@@ -89,7 +89,8 @@ Sketchbox — локальный редактор статичных wireframe-�
 - internal/services/documents: модель JSON-документа, файловое хранилище и репозиторий.
 - internal/services/pageindex: SQLite-индекс, миграции и восстановление из документов.
 - internal/transport/handlers/api и websocket: API UI и WebSocket JSON-RPC.
-- internal/transport/handlers/mcp: MCP tools и приведение ошибок к MCP.
+- internal/transport/handlers/mcp: MCP read-only tools и Streamable HTTP transport; F05-T01 регистрирует список страниц, чтение документа и каталога.
+- internal/services/componentcatalog: JSON snapshot каталога TypeScript, встроенный в Go-бинарник и общий для UI и MCP.
 - web/src: слои app, pages, widgets, features, entities и shared.
 - `web/src/entities/component-catalog/ui`: статические чёрно-белые component previews, безопасная нормализация props по каталогу и общий диагностический fallback.
 - `web/src/widgets/component-palette`: поиск по каталогу и категории, отправка или drag component ID в страницу. F04-T01 подключает `HomePage` к persistent JSON-документам через page entity API; F04-T02 реализует манипуляции над деревом и холстом.
@@ -102,9 +103,9 @@ Sketchbox — локальный редактор статичных wireframe-�
 
 ## Сборка, запуск и выпуск
 
-Корневой Makefile предоставляет `frontend-build`, `backend-build`, `build` и `run`. `build` сначала собирает Vite в `internal/webui/assets/dist`, затем Go-бинарник; `run` собирает frontend и запускает Go-сервис из исходников. Готовый бинарник отдаёт встроенный UI без Node.js runtime. Обычная сборка из исходников требует Go, pnpm/Node и GNU Make; после подключения SQLite в F02/F06 также понадобится C toolchain.
+Корневой Makefile предоставляет `export-component-catalog`, `frontend-build`, `backend-build`, `build` и `run`. `frontend-build` собирает Vite в `internal/webui/assets/dist` и синхронизирует JSON snapshot каталога из TypeScript-источника; `build` затем создаёт Go-бинарник, а `run` запускает Go-сервис из исходников. Готовый бинарник содержит UI и каталог без Node.js runtime. Обычная сборка из исходников требует Go, pnpm/Node и GNU Make; после подключения SQLite в F02/F06 также понадобится C toolchain.
 
-Опциональная UNIC-конфигурация находится по умолчанию в `os.UserConfigDir()/sketchbox/config.unic`; явный путь задаётся флагом `-config`. Сейчас конфигурация содержит только порт, по умолчанию 8080. Порт меняется в конфигурации, но listener всегда строит адрес на `127.0.0.1`.
+Опциональная UNIC-конфигурация находится по умолчанию в `os.UserConfigDir()/sketchbox/config.unic`; явный путь задаётся флагом `-config`. Конфигурация содержит порт (по умолчанию 8080) и `mcp_enabled` (по умолчанию `true`). MCP отключается значением `mcp_enabled false;`. Порт меняется в конфигурации, но listener всегда строит адрес на `127.0.0.1`; MCP дополнительно допускает только точные Origin локального UI `localhost` и `127.0.0.1` на этом порту.
 
 Команды и локальный runtime проверены на Linux. Поддержка команд Makefile и нативная сборка на macOS/Windows проверяются отдельно в F06.
 

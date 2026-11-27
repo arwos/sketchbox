@@ -11,4 +11,14 @@
 
 ## Команды и результаты
 
-Проверки не запускались; реализация не начата. В F05 зафиксировать точные MCP integration и WebSocket runtime команды.
+- PASS `node web/scripts/export-component-catalog.mjs` — JSON snapshot создан из TypeScript-каталога.
+- PASS `pnpm --dir web run build` — TypeScript и Vite production build.
+- PASS `pnpm --dir web run export:component-catalog` — штатный pnpm entrypoint snapshot exporter.
+- PASS `go generate ./internal/transport/handlers/mcp` — easyjson MCP input/output модели сгенерированы.
+- PASS `go build ./cmd/sketchbox` — MCP transport и embedded catalog компилируются. Команда завершилась кодом 0; Go сообщил, что не смог записать stat cache вне workspace.
+- PASS `go vet ./...`.
+- PASS `pnpm --dir web run lint`.
+- PASS `git diff --check`.
+- BLOCKED `make build` — `pnpm install --frozen-lockfile` не смог открыть store operation lock из-за read-only файловой системы. Отдельные frontend build, catalog export и Go build завершились успешно.
+- NOT RUN: MCP client handshake, `tools/list`, вызовы трёх tools, runtime-проверка Origin и `mcp_enabled false`. Также не запускались unit/browser tests.
+- Для полного F05 runtime-плана добавить WebSocket JSON-RPC, мутации, expected revision, Undo и обновление открытого UI после MCP write.

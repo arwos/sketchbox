@@ -7,7 +7,16 @@
 - Инструменты должны покрывать чтение каталога/страниц и создание, изменение, перемещение и удаление узлов. Мутация атомарна, ревизия монотонна, stale expectedRevision приводит к conflict.
 - Официальный MCP transport specification: https://modelcontextprotocol.io/specification/2025-11-25/basic/transports. Она определяет Streamable HTTP и предупреждает о DNS rebinding: Origin должен проверяться, локальный сервер следует привязать к localhost. Спецификация рекомендует аутентификацию HTTP, но пользователь прямо потребовал отсутствие авторизации; это зафиксированное отклонение.
 - Официальная MCP tools specification: https://modelcontextprotocol.io/specification/2025-11-25/server/tools. UI должен показывать, какие tools доступны и когда они вызываются; предусмотрена human-in-the-loop модель. Sketchbox использует видимую активность, отключение MCP и Undo без подтверждения каждого вызова.
-- go.osspkg.com/mcp: https://pkg.go.dev/go.osspkg.com/mcp. Документированы MCP 2025-11-25, Streamable HTTP, middleware и типизированные tools. Проверить актуальные API в F05 до реализации.
+- go.osspkg.com/mcp: https://pkg.go.dev/go.osspkg.com/mcp. Документированы MCP 2025-11-25, Streamable HTTP, middleware и типизированные tools. API локально установленной версии проверен в F05-T01.
 - github.com/coder/websocket: https://pkg.go.dev/github.com/coder/websocket. Реализует RFC 6455, поддерживает context-aware I/O, JSON helper package и настройки Origin. WebSocket не является аутентификацией.
 - Все входы UI/MCP проверяются go.osspkg.com/validate. Структурные проверки у транспорта, domain invariants у application service. После проверки и записи формируется WebSocket event.
 - Предположение: undo-стек доступен до завершения процесса; долговременное version history не запрошено.
+
+## F05-T01 — read-only MCP
+
+- MCP Streamable HTTP встроен в тот же Go HTTP-сервер по `POST/GET /mcp`; listener остаётся `127.0.0.1:<port>`. Использована библиотека `go.osspkg.com/mcp` версии `v0.1.2`, доступная локально при реализации.
+- Разрешены точные Origin локального UI `http://127.0.0.1:<port>` и `http://localhost:<port>`. Любой другой непустой Origin отклоняет MCP transport; запросы локальных MCP клиентов без Origin разрешены.
+- MCP включён по умолчанию. `mcp_enabled false;` в UNIC-конфиге отключает endpoint; его маршрут отвечает 404. Авторизация не включена по согласованному требованию.
+- Реализованы read-only tools `list_pages`, `get_page` и `get_component_catalog`. Список и документы читаются через общий `sketch.Controller`; все tools помечены `readOnlyHint`.
+- Каталог UI — источник истины. `make export-component-catalog` компилирует TypeScript-модуль через установленный TypeScript CLI и пишет JSON snapshot в `internal/services/componentcatalog/catalog.json`; `make frontend-build` обновляет snapshot перед Go-сборкой. Snapshot встраивается в бинарник через `go:embed`.
+- MCP handshake, фактический `tools/list`/`tools/call`, запрет неподходящего Origin и реакция на отключение требуют отдельной runtime-проверки; в этом шаге проверены компиляция и статические контракты.

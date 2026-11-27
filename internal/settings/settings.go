@@ -15,7 +15,8 @@ import (
 const defaultPort uint16 = 8080
 
 type Settings struct {
-	Port uint16 `unic:"port,default=8080"`
+	Port       uint16 `unic:"port,default=8080"`
+	MCPEnabled bool   `unic:"mcp_enabled"`
 }
 
 func DefaultConfigPath() (string, error) {
@@ -36,7 +37,7 @@ func Load(path string) (Settings, error) {
 		}
 	}
 
-	configuration := Settings{Port: defaultPort}
+	configuration := Settings{Port: defaultPort, MCPEnabled: true}
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) && !explicitPath {
 		return configuration, nil

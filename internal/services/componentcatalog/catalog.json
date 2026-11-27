@@ -1,0 +1,1833 @@
+{
+  "snapshot": {
+    "version": 1,
+    "source": "https://ui.shadcn.com/docs/components",
+    "capturedAt": "2026-11-27",
+    "scope": "All Components section; AI Elements patterns, blocks, and community registry items are excluded."
+  },
+  "categories": [
+    {
+      "id": "actions",
+      "displayName": "Actions"
+    },
+    {
+      "id": "data-display",
+      "displayName": "Data Display"
+    },
+    {
+      "id": "feedback",
+      "displayName": "Feedback"
+    },
+    {
+      "id": "forms",
+      "displayName": "Forms"
+    },
+    {
+      "id": "layout",
+      "displayName": "Layout"
+    },
+    {
+      "id": "navigation",
+      "displayName": "Navigation"
+    },
+    {
+      "id": "overlays",
+      "displayName": "Overlays"
+    },
+    {
+      "id": "text-media",
+      "displayName": "Text & Media"
+    }
+  ],
+  "components": [
+    {
+      "id": "accordion",
+      "displayName": "Accordion",
+      "category": "layout",
+      "properties": [
+        {
+          "key": "itemCount",
+          "label": "Items",
+          "type": "number",
+          "defaultValue": 3,
+          "min": 1,
+          "max": 8
+        },
+        {
+          "key": "expandedIndex",
+          "label": "Expanded item",
+          "type": "number",
+          "defaultValue": 0,
+          "min": 0,
+          "max": 7
+        }
+      ]
+    },
+    {
+      "id": "alert",
+      "displayName": "Alert",
+      "category": "feedback",
+      "properties": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "defaultValue": "Heads up"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "type": "text",
+          "defaultValue": "This is an alert message."
+        },
+        {
+          "key": "variant",
+          "label": "Variant",
+          "type": "select",
+          "defaultValue": "default",
+          "options": [
+            "default",
+            "destructive"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "alert-dialog",
+      "displayName": "Alert Dialog",
+      "category": "overlays",
+      "properties": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "defaultValue": "Are you sure?"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "type": "text",
+          "defaultValue": "This action cannot be undone."
+        },
+        {
+          "key": "actionLabel",
+          "label": "Action label",
+          "type": "text",
+          "defaultValue": "Continue"
+        },
+        {
+          "key": "cancelLabel",
+          "label": "Cancel label",
+          "type": "text",
+          "defaultValue": "Cancel"
+        }
+      ]
+    },
+    {
+      "id": "aspect-ratio",
+      "displayName": "Aspect Ratio",
+      "category": "layout",
+      "properties": [
+        {
+          "key": "ratio",
+          "label": "Ratio",
+          "type": "number",
+          "defaultValue": 1.7778,
+          "min": 0.25,
+          "max": 4,
+          "step": 0.01
+        }
+      ]
+    },
+    {
+      "id": "attachment",
+      "displayName": "Attachment",
+      "category": "text-media",
+      "properties": [
+        {
+          "key": "fileName",
+          "label": "File name",
+          "type": "text",
+          "defaultValue": "design-brief.pdf"
+        },
+        {
+          "key": "fileSize",
+          "label": "File size",
+          "type": "text",
+          "defaultValue": "2.4 MB"
+        },
+        {
+          "key": "status",
+          "label": "Status",
+          "type": "select",
+          "defaultValue": "uploaded",
+          "options": [
+            "uploading",
+            "uploaded",
+            "error"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "avatar",
+      "displayName": "Avatar",
+      "category": "data-display",
+      "properties": [
+        {
+          "key": "initials",
+          "label": "Initials",
+          "type": "text",
+          "defaultValue": "JD"
+        },
+        {
+          "key": "size",
+          "label": "Size",
+          "type": "select",
+          "defaultValue": "default",
+          "options": [
+            "sm",
+            "default",
+            "lg"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "badge",
+      "displayName": "Badge",
+      "category": "feedback",
+      "properties": [
+        {
+          "key": "text",
+          "label": "Text",
+          "type": "text",
+          "defaultValue": "Badge"
+        },
+        {
+          "key": "variant",
+          "label": "Variant",
+          "type": "select",
+          "defaultValue": "default",
+          "options": [
+            "default",
+            "secondary",
+            "destructive",
+            "outline"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "breadcrumb",
+      "displayName": "Breadcrumb",
+      "category": "navigation",
+      "properties": [
+        {
+          "key": "itemCount",
+          "label": "Items",
+          "type": "number",
+          "defaultValue": 3,
+          "min": 1,
+          "max": 7
+        },
+        {
+          "key": "currentLabel",
+          "label": "Current page",
+          "type": "text",
+          "defaultValue": "Current page"
+        }
+      ]
+    },
+    {
+      "id": "bubble",
+      "displayName": "Bubble",
+      "category": "text-media",
+      "properties": [
+        {
+          "key": "text",
+          "label": "Text",
+          "type": "text",
+          "defaultValue": "A message from the user."
+        },
+        {
+          "key": "role",
+          "label": "Role",
+          "type": "select",
+          "defaultValue": "user",
+          "options": [
+            "user",
+            "assistant"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "button",
+      "displayName": "Button",
+      "category": "actions",
+      "properties": [
+        {
+          "key": "text",
+          "label": "Text",
+          "type": "text",
+          "defaultValue": "Button"
+        },
+        {
+          "key": "variant",
+          "label": "Variant",
+          "type": "select",
+          "defaultValue": "default",
+          "options": [
+            "default",
+            "secondary",
+            "destructive",
+            "outline",
+            "ghost",
+            "link"
+          ]
+        },
+        {
+          "key": "size",
+          "label": "Size",
+          "type": "select",
+          "defaultValue": "default",
+          "options": [
+            "default",
+            "sm",
+            "lg",
+            "icon",
+            "icon-sm",
+            "icon-lg"
+          ]
+        },
+        {
+          "key": "disabled",
+          "label": "Disabled",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "button-group",
+      "displayName": "Button Group",
+      "category": "actions",
+      "properties": [
+        {
+          "key": "orientation",
+          "label": "Orientation",
+          "type": "select",
+          "defaultValue": "horizontal",
+          "options": [
+            "horizontal",
+            "vertical"
+          ]
+        },
+        {
+          "key": "itemCount",
+          "label": "Buttons",
+          "type": "number",
+          "defaultValue": 2,
+          "min": 2,
+          "max": 6
+        }
+      ]
+    },
+    {
+      "id": "calendar",
+      "displayName": "Calendar",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "month",
+          "label": "Month",
+          "type": "text",
+          "defaultValue": "November 2026"
+        },
+        {
+          "key": "mode",
+          "label": "Selection mode",
+          "type": "select",
+          "defaultValue": "single",
+          "options": [
+            "single",
+            "range",
+            "multiple"
+          ]
+        },
+        {
+          "key": "selectedDate",
+          "label": "Selected date",
+          "type": "text",
+          "defaultValue": "2026-11-27"
+        }
+      ]
+    },
+    {
+      "id": "card",
+      "displayName": "Card",
+      "category": "layout",
+      "properties": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "defaultValue": "Card title"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "type": "text",
+          "defaultValue": "A short description."
+        },
+        {
+          "key": "showFooter",
+          "label": "Show footer",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "carousel",
+      "displayName": "Carousel",
+      "category": "layout",
+      "properties": [
+        {
+          "key": "itemCount",
+          "label": "Slides",
+          "type": "number",
+          "defaultValue": 3,
+          "min": 1,
+          "max": 8
+        },
+        {
+          "key": "orientation",
+          "label": "Orientation",
+          "type": "select",
+          "defaultValue": "horizontal",
+          "options": [
+            "horizontal",
+            "vertical"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "chart",
+      "displayName": "Chart",
+      "category": "data-display",
+      "properties": [
+        {
+          "key": "chartType",
+          "label": "Chart type",
+          "type": "select",
+          "defaultValue": "bar",
+          "options": [
+            "area",
+            "bar",
+            "line",
+            "pie"
+          ]
+        },
+        {
+          "key": "dataPoints",
+          "label": "Data points",
+          "type": "number",
+          "defaultValue": 5,
+          "min": 2,
+          "max": 12
+        }
+      ]
+    },
+    {
+      "id": "checkbox",
+      "displayName": "Checkbox",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "label",
+          "label": "Label",
+          "type": "text",
+          "defaultValue": "Accept terms and conditions"
+        },
+        {
+          "key": "checked",
+          "label": "Checked",
+          "type": "boolean",
+          "defaultValue": false
+        },
+        {
+          "key": "disabled",
+          "label": "Disabled",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "code-block",
+      "displayName": "Code Block",
+      "category": "text-media",
+      "properties": [
+        {
+          "key": "language",
+          "label": "Language",
+          "type": "text",
+          "defaultValue": "typescript"
+        },
+        {
+          "key": "code",
+          "label": "Code",
+          "type": "text",
+          "defaultValue": "const answer = 42"
+        },
+        {
+          "key": "showLineNumbers",
+          "label": "Show line numbers",
+          "type": "boolean",
+          "defaultValue": true
+        }
+      ]
+    },
+    {
+      "id": "collapsible",
+      "displayName": "Collapsible",
+      "category": "layout",
+      "properties": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "defaultValue": "More information"
+        },
+        {
+          "key": "content",
+          "label": "Content",
+          "type": "text",
+          "defaultValue": "Additional details."
+        },
+        {
+          "key": "open",
+          "label": "Open",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "combobox",
+      "displayName": "Combobox",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "label",
+          "label": "Label",
+          "type": "text",
+          "defaultValue": "Framework"
+        },
+        {
+          "key": "placeholder",
+          "label": "Placeholder",
+          "type": "text",
+          "defaultValue": "Select a framework..."
+        },
+        {
+          "key": "value",
+          "label": "Selected value",
+          "type": "text",
+          "defaultValue": "React"
+        },
+        {
+          "key": "disabled",
+          "label": "Disabled",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "command",
+      "displayName": "Command",
+      "category": "navigation",
+      "properties": [
+        {
+          "key": "placeholder",
+          "label": "Placeholder",
+          "type": "text",
+          "defaultValue": "Type a command or search..."
+        },
+        {
+          "key": "itemCount",
+          "label": "Items",
+          "type": "number",
+          "defaultValue": 4,
+          "min": 1,
+          "max": 10
+        }
+      ]
+    },
+    {
+      "id": "context-menu",
+      "displayName": "Context Menu",
+      "category": "overlays",
+      "properties": [
+        {
+          "key": "triggerLabel",
+          "label": "Trigger",
+          "type": "text",
+          "defaultValue": "Right-click here"
+        },
+        {
+          "key": "itemCount",
+          "label": "Menu items",
+          "type": "number",
+          "defaultValue": 4,
+          "min": 1,
+          "max": 10
+        }
+      ]
+    },
+    {
+      "id": "data-table",
+      "displayName": "Data Table",
+      "category": "data-display",
+      "properties": [
+        {
+          "key": "columnCount",
+          "label": "Columns",
+          "type": "number",
+          "defaultValue": 4,
+          "min": 1,
+          "max": 10
+        },
+        {
+          "key": "rowCount",
+          "label": "Rows",
+          "type": "number",
+          "defaultValue": 5,
+          "min": 1,
+          "max": 20
+        },
+        {
+          "key": "showHeader",
+          "label": "Show header",
+          "type": "boolean",
+          "defaultValue": true
+        }
+      ]
+    },
+    {
+      "id": "date-picker",
+      "displayName": "Date Picker",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "label",
+          "label": "Label",
+          "type": "text",
+          "defaultValue": "Date"
+        },
+        {
+          "key": "placeholder",
+          "label": "Placeholder",
+          "type": "text",
+          "defaultValue": "Pick a date"
+        },
+        {
+          "key": "value",
+          "label": "Selected date",
+          "type": "text",
+          "defaultValue": "2026-11-27"
+        },
+        {
+          "key": "disabled",
+          "label": "Disabled",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "dialog",
+      "displayName": "Dialog",
+      "category": "overlays",
+      "properties": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "defaultValue": "Dialog title"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "type": "text",
+          "defaultValue": "Dialog description."
+        },
+        {
+          "key": "open",
+          "label": "Open",
+          "type": "boolean",
+          "defaultValue": true
+        }
+      ]
+    },
+    {
+      "id": "direction",
+      "displayName": "Direction",
+      "category": "layout",
+      "properties": [
+        {
+          "key": "direction",
+          "label": "Direction",
+          "type": "select",
+          "defaultValue": "ltr",
+          "options": [
+            "ltr",
+            "rtl"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "drawer",
+      "displayName": "Drawer",
+      "category": "overlays",
+      "properties": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "defaultValue": "Drawer title"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "type": "text",
+          "defaultValue": "Drawer description."
+        },
+        {
+          "key": "side",
+          "label": "Side",
+          "type": "select",
+          "defaultValue": "bottom",
+          "options": [
+            "top",
+            "right",
+            "bottom",
+            "left"
+          ]
+        },
+        {
+          "key": "open",
+          "label": "Open",
+          "type": "boolean",
+          "defaultValue": true
+        }
+      ]
+    },
+    {
+      "id": "dropdown-menu",
+      "displayName": "Dropdown Menu",
+      "category": "overlays",
+      "properties": [
+        {
+          "key": "triggerLabel",
+          "label": "Trigger",
+          "type": "text",
+          "defaultValue": "Open menu"
+        },
+        {
+          "key": "itemCount",
+          "label": "Menu items",
+          "type": "number",
+          "defaultValue": 4,
+          "min": 1,
+          "max": 10
+        },
+        {
+          "key": "disabled",
+          "label": "Disabled",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "empty",
+      "displayName": "Empty",
+      "category": "layout",
+      "properties": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "defaultValue": "No results"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "type": "text",
+          "defaultValue": "Try adjusting your search."
+        },
+        {
+          "key": "actionLabel",
+          "label": "Action label",
+          "type": "text",
+          "defaultValue": "Clear filters"
+        }
+      ]
+    },
+    {
+      "id": "field",
+      "displayName": "Field",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "label",
+          "label": "Label",
+          "type": "text",
+          "defaultValue": "Email"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "type": "text",
+          "defaultValue": "Enter your email address."
+        },
+        {
+          "key": "errorText",
+          "label": "Error message",
+          "type": "text",
+          "defaultValue": "Please enter a valid email."
+        },
+        {
+          "key": "required",
+          "label": "Required",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "hover-card",
+      "displayName": "Hover Card",
+      "category": "overlays",
+      "properties": [
+        {
+          "key": "triggerLabel",
+          "label": "Trigger",
+          "type": "text",
+          "defaultValue": "@username"
+        },
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "defaultValue": "Jane Doe"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "type": "text",
+          "defaultValue": "Product designer"
+        }
+      ]
+    },
+    {
+      "id": "input",
+      "displayName": "Input",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "label",
+          "label": "Label",
+          "type": "text",
+          "defaultValue": "Email"
+        },
+        {
+          "key": "placeholder",
+          "label": "Placeholder",
+          "type": "text",
+          "defaultValue": "name@example.com"
+        },
+        {
+          "key": "type",
+          "label": "Type",
+          "type": "select",
+          "defaultValue": "text",
+          "options": [
+            "text",
+            "email",
+            "password",
+            "search",
+            "number"
+          ]
+        },
+        {
+          "key": "disabled",
+          "label": "Disabled",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "input-group",
+      "displayName": "Input Group",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "placeholder",
+          "label": "Placeholder",
+          "type": "text",
+          "defaultValue": "Search..."
+        },
+        {
+          "key": "prefix",
+          "label": "Prefix",
+          "type": "text",
+          "defaultValue": ""
+        },
+        {
+          "key": "suffix",
+          "label": "Suffix",
+          "type": "text",
+          "defaultValue": ""
+        },
+        {
+          "key": "disabled",
+          "label": "Disabled",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "input-otp",
+      "displayName": "Input OTP",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "length",
+          "label": "Digits",
+          "type": "number",
+          "defaultValue": 6,
+          "min": 4,
+          "max": 8
+        },
+        {
+          "key": "value",
+          "label": "Value",
+          "type": "text",
+          "defaultValue": ""
+        },
+        {
+          "key": "disabled",
+          "label": "Disabled",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "item",
+      "displayName": "Item",
+      "category": "layout",
+      "properties": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "defaultValue": "Item title"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "type": "text",
+          "defaultValue": "Item description."
+        },
+        {
+          "key": "variant",
+          "label": "Variant",
+          "type": "select",
+          "defaultValue": "default",
+          "options": [
+            "default",
+            "outline",
+            "muted"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kbd",
+      "displayName": "Kbd",
+      "category": "text-media",
+      "properties": [
+        {
+          "key": "keys",
+          "label": "Keys",
+          "type": "text",
+          "defaultValue": "⌘ K"
+        }
+      ]
+    },
+    {
+      "id": "label",
+      "displayName": "Label",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "text",
+          "label": "Text",
+          "type": "text",
+          "defaultValue": "Label"
+        },
+        {
+          "key": "required",
+          "label": "Required",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "marker",
+      "displayName": "Marker",
+      "category": "feedback",
+      "properties": [
+        {
+          "key": "text",
+          "label": "Text",
+          "type": "text",
+          "defaultValue": "New messages"
+        },
+        {
+          "key": "variant",
+          "label": "Variant",
+          "type": "select",
+          "defaultValue": "default",
+          "options": [
+            "default",
+            "secondary",
+            "destructive"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "menubar",
+      "displayName": "Menubar",
+      "category": "navigation",
+      "properties": [
+        {
+          "key": "menuCount",
+          "label": "Menus",
+          "type": "number",
+          "defaultValue": 3,
+          "min": 1,
+          "max": 6
+        },
+        {
+          "key": "itemCount",
+          "label": "Items per menu",
+          "type": "number",
+          "defaultValue": 3,
+          "min": 1,
+          "max": 8
+        }
+      ]
+    },
+    {
+      "id": "message",
+      "displayName": "Message",
+      "category": "text-media",
+      "properties": [
+        {
+          "key": "role",
+          "label": "Role",
+          "type": "select",
+          "defaultValue": "assistant",
+          "options": [
+            "user",
+            "assistant"
+          ]
+        },
+        {
+          "key": "author",
+          "label": "Author",
+          "type": "text",
+          "defaultValue": "Assistant"
+        },
+        {
+          "key": "text",
+          "label": "Text",
+          "type": "text",
+          "defaultValue": "How can I help?"
+        }
+      ]
+    },
+    {
+      "id": "message-scroller",
+      "displayName": "Message Scroller",
+      "category": "text-media",
+      "properties": [
+        {
+          "key": "messageCount",
+          "label": "Messages",
+          "type": "number",
+          "defaultValue": 4,
+          "min": 1,
+          "max": 12
+        },
+        {
+          "key": "autoScroll",
+          "label": "Auto-scroll",
+          "type": "boolean",
+          "defaultValue": true
+        }
+      ]
+    },
+    {
+      "id": "native-select",
+      "displayName": "Native Select",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "label",
+          "label": "Label",
+          "type": "text",
+          "defaultValue": "Country"
+        },
+        {
+          "key": "placeholder",
+          "label": "Placeholder",
+          "type": "text",
+          "defaultValue": "Select an option"
+        },
+        {
+          "key": "value",
+          "label": "Selected value",
+          "type": "text",
+          "defaultValue": "United States"
+        },
+        {
+          "key": "disabled",
+          "label": "Disabled",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "navigation-menu",
+      "displayName": "Navigation Menu",
+      "category": "navigation",
+      "properties": [
+        {
+          "key": "itemCount",
+          "label": "Items",
+          "type": "number",
+          "defaultValue": 4,
+          "min": 2,
+          "max": 8
+        },
+        {
+          "key": "activeItem",
+          "label": "Active item",
+          "type": "text",
+          "defaultValue": "Overview"
+        }
+      ]
+    },
+    {
+      "id": "pagination",
+      "displayName": "Pagination",
+      "category": "navigation",
+      "properties": [
+        {
+          "key": "currentPage",
+          "label": "Current page",
+          "type": "number",
+          "defaultValue": 2,
+          "min": 1,
+          "max": 20
+        },
+        {
+          "key": "totalPages",
+          "label": "Pages",
+          "type": "number",
+          "defaultValue": 10,
+          "min": 1,
+          "max": 100
+        }
+      ]
+    },
+    {
+      "id": "popover",
+      "displayName": "Popover",
+      "category": "overlays",
+      "properties": [
+        {
+          "key": "triggerLabel",
+          "label": "Trigger",
+          "type": "text",
+          "defaultValue": "Open popover"
+        },
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "defaultValue": "Popover title"
+        },
+        {
+          "key": "open",
+          "label": "Open",
+          "type": "boolean",
+          "defaultValue": true
+        }
+      ]
+    },
+    {
+      "id": "progress",
+      "displayName": "Progress",
+      "category": "feedback",
+      "properties": [
+        {
+          "key": "value",
+          "label": "Value",
+          "type": "number",
+          "defaultValue": 60,
+          "min": 0,
+          "max": 100
+        },
+        {
+          "key": "showLabel",
+          "label": "Show label",
+          "type": "boolean",
+          "defaultValue": true
+        }
+      ]
+    },
+    {
+      "id": "questionnaire",
+      "displayName": "Questionnaire",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "question",
+          "label": "Question",
+          "type": "text",
+          "defaultValue": "Which option do you prefer?"
+        },
+        {
+          "key": "optionCount",
+          "label": "Options",
+          "type": "number",
+          "defaultValue": 3,
+          "min": 2,
+          "max": 8
+        },
+        {
+          "key": "allowMultiple",
+          "label": "Allow multiple answers",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "radio-group",
+      "displayName": "Radio Group",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "label",
+          "label": "Label",
+          "type": "text",
+          "defaultValue": "Choose an option"
+        },
+        {
+          "key": "optionCount",
+          "label": "Options",
+          "type": "number",
+          "defaultValue": 3,
+          "min": 2,
+          "max": 8
+        },
+        {
+          "key": "selectedValue",
+          "label": "Selected value",
+          "type": "text",
+          "defaultValue": "option-1"
+        },
+        {
+          "key": "disabled",
+          "label": "Disabled",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "resizable",
+      "displayName": "Resizable",
+      "category": "layout",
+      "properties": [
+        {
+          "key": "direction",
+          "label": "Direction",
+          "type": "select",
+          "defaultValue": "horizontal",
+          "options": [
+            "horizontal",
+            "vertical"
+          ]
+        },
+        {
+          "key": "panelCount",
+          "label": "Panels",
+          "type": "number",
+          "defaultValue": 2,
+          "min": 2,
+          "max": 3
+        }
+      ]
+    },
+    {
+      "id": "scroll-area",
+      "displayName": "Scroll Area",
+      "category": "layout",
+      "properties": [
+        {
+          "key": "contentLines",
+          "label": "Content lines",
+          "type": "number",
+          "defaultValue": 8,
+          "min": 2,
+          "max": 30
+        },
+        {
+          "key": "orientation",
+          "label": "Orientation",
+          "type": "select",
+          "defaultValue": "vertical",
+          "options": [
+            "vertical",
+            "horizontal",
+            "both"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "select",
+      "displayName": "Select",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "label",
+          "label": "Label",
+          "type": "text",
+          "defaultValue": "Framework"
+        },
+        {
+          "key": "placeholder",
+          "label": "Placeholder",
+          "type": "text",
+          "defaultValue": "Select a framework"
+        },
+        {
+          "key": "value",
+          "label": "Selected value",
+          "type": "text",
+          "defaultValue": "React"
+        },
+        {
+          "key": "disabled",
+          "label": "Disabled",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "separator",
+      "displayName": "Separator",
+      "category": "layout",
+      "properties": [
+        {
+          "key": "orientation",
+          "label": "Orientation",
+          "type": "select",
+          "defaultValue": "horizontal",
+          "options": [
+            "horizontal",
+            "vertical"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sheet",
+      "displayName": "Sheet",
+      "category": "overlays",
+      "properties": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "defaultValue": "Sheet title"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "type": "text",
+          "defaultValue": "Sheet description."
+        },
+        {
+          "key": "side",
+          "label": "Side",
+          "type": "select",
+          "defaultValue": "right",
+          "options": [
+            "top",
+            "right",
+            "bottom",
+            "left"
+          ]
+        },
+        {
+          "key": "open",
+          "label": "Open",
+          "type": "boolean",
+          "defaultValue": true
+        }
+      ]
+    },
+    {
+      "id": "sidebar",
+      "displayName": "Sidebar",
+      "category": "navigation",
+      "properties": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "defaultValue": "Workspace"
+        },
+        {
+          "key": "itemCount",
+          "label": "Navigation items",
+          "type": "number",
+          "defaultValue": 5,
+          "min": 1,
+          "max": 12
+        },
+        {
+          "key": "activeItem",
+          "label": "Active item",
+          "type": "text",
+          "defaultValue": "Overview"
+        },
+        {
+          "key": "variant",
+          "label": "Variant",
+          "type": "select",
+          "defaultValue": "sidebar",
+          "options": [
+            "sidebar",
+            "floating",
+            "inset"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "skeleton",
+      "displayName": "Skeleton",
+      "category": "feedback",
+      "properties": [
+        {
+          "key": "shape",
+          "label": "Shape",
+          "type": "select",
+          "defaultValue": "line",
+          "options": [
+            "line",
+            "rectangle",
+            "circle"
+          ]
+        },
+        {
+          "key": "count",
+          "label": "Items",
+          "type": "number",
+          "defaultValue": 3,
+          "min": 1,
+          "max": 8
+        }
+      ]
+    },
+    {
+      "id": "slider",
+      "displayName": "Slider",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "min",
+          "label": "Minimum",
+          "type": "number",
+          "defaultValue": 0
+        },
+        {
+          "key": "max",
+          "label": "Maximum",
+          "type": "number",
+          "defaultValue": 100,
+          "min": 1
+        },
+        {
+          "key": "value",
+          "label": "Value",
+          "type": "number",
+          "defaultValue": 40,
+          "min": 0,
+          "max": 100
+        },
+        {
+          "key": "disabled",
+          "label": "Disabled",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "spinner",
+      "displayName": "Spinner",
+      "category": "feedback",
+      "properties": [
+        {
+          "key": "size",
+          "label": "Size",
+          "type": "select",
+          "defaultValue": "default",
+          "options": [
+            "sm",
+            "default",
+            "lg"
+          ]
+        },
+        {
+          "key": "label",
+          "label": "Label",
+          "type": "text",
+          "defaultValue": "Loading"
+        }
+      ]
+    },
+    {
+      "id": "switch",
+      "displayName": "Switch",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "label",
+          "label": "Label",
+          "type": "text",
+          "defaultValue": "Enable notifications"
+        },
+        {
+          "key": "checked",
+          "label": "Checked",
+          "type": "boolean",
+          "defaultValue": false
+        },
+        {
+          "key": "disabled",
+          "label": "Disabled",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "displayName": "Table",
+      "category": "data-display",
+      "properties": [
+        {
+          "key": "caption",
+          "label": "Caption",
+          "type": "text",
+          "defaultValue": "Recent entries"
+        },
+        {
+          "key": "columnCount",
+          "label": "Columns",
+          "type": "number",
+          "defaultValue": 3,
+          "min": 1,
+          "max": 8
+        },
+        {
+          "key": "rowCount",
+          "label": "Rows",
+          "type": "number",
+          "defaultValue": 4,
+          "min": 1,
+          "max": 20
+        },
+        {
+          "key": "showHeader",
+          "label": "Show header",
+          "type": "boolean",
+          "defaultValue": true
+        }
+      ]
+    },
+    {
+      "id": "tabs",
+      "displayName": "Tabs",
+      "category": "navigation",
+      "properties": [
+        {
+          "key": "tabCount",
+          "label": "Tabs",
+          "type": "number",
+          "defaultValue": 3,
+          "min": 2,
+          "max": 8
+        },
+        {
+          "key": "activeTab",
+          "label": "Active tab",
+          "type": "text",
+          "defaultValue": "tab-1"
+        }
+      ]
+    },
+    {
+      "id": "textarea",
+      "displayName": "Textarea",
+      "category": "forms",
+      "properties": [
+        {
+          "key": "label",
+          "label": "Label",
+          "type": "text",
+          "defaultValue": "Message"
+        },
+        {
+          "key": "placeholder",
+          "label": "Placeholder",
+          "type": "text",
+          "defaultValue": "Type your message here."
+        },
+        {
+          "key": "rows",
+          "label": "Rows",
+          "type": "number",
+          "defaultValue": 4,
+          "min": 2,
+          "max": 12
+        },
+        {
+          "key": "disabled",
+          "label": "Disabled",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "toast",
+      "displayName": "Toast",
+      "category": "feedback",
+      "properties": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "defaultValue": "Saved"
+        },
+        {
+          "key": "description",
+          "label": "Description",
+          "type": "text",
+          "defaultValue": "Your changes have been saved."
+        },
+        {
+          "key": "variant",
+          "label": "Variant",
+          "type": "select",
+          "defaultValue": "default",
+          "options": [
+            "default",
+            "destructive"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "toggle",
+      "displayName": "Toggle",
+      "category": "actions",
+      "properties": [
+        {
+          "key": "text",
+          "label": "Text",
+          "type": "text",
+          "defaultValue": "Toggle"
+        },
+        {
+          "key": "variant",
+          "label": "Variant",
+          "type": "select",
+          "defaultValue": "default",
+          "options": [
+            "default",
+            "outline"
+          ]
+        },
+        {
+          "key": "size",
+          "label": "Size",
+          "type": "select",
+          "defaultValue": "default",
+          "options": [
+            "default",
+            "sm",
+            "lg"
+          ]
+        },
+        {
+          "key": "pressed",
+          "label": "Pressed",
+          "type": "boolean",
+          "defaultValue": false
+        }
+      ]
+    },
+    {
+      "id": "toggle-group",
+      "displayName": "Toggle Group",
+      "category": "actions",
+      "properties": [
+        {
+          "key": "type",
+          "label": "Selection",
+          "type": "select",
+          "defaultValue": "single",
+          "options": [
+            "single",
+            "multiple"
+          ]
+        },
+        {
+          "key": "orientation",
+          "label": "Orientation",
+          "type": "select",
+          "defaultValue": "horizontal",
+          "options": [
+            "horizontal",
+            "vertical"
+          ]
+        },
+        {
+          "key": "itemCount",
+          "label": "Items",
+          "type": "number",
+          "defaultValue": 3,
+          "min": 2,
+          "max": 8
+        }
+      ]
+    },
+    {
+      "id": "tooltip",
+      "displayName": "Tooltip",
+      "category": "overlays",
+      "properties": [
+        {
+          "key": "triggerLabel",
+          "label": "Trigger",
+          "type": "text",
+          "defaultValue": "Hover or focus"
+        },
+        {
+          "key": "content",
+          "label": "Content",
+          "type": "text",
+          "defaultValue": "Helpful information"
+        }
+      ]
+    },
+    {
+      "id": "trace",
+      "displayName": "Trace",
+      "category": "feedback",
+      "properties": [
+        {
+          "key": "title",
+          "label": "Title",
+          "type": "text",
+          "defaultValue": "Agent activity"
+        },
+        {
+          "key": "stepCount",
+          "label": "Steps",
+          "type": "number",
+          "defaultValue": 3,
+          "min": 1,
+          "max": 12
+        },
+        {
+          "key": "status",
+          "label": "Status",
+          "type": "select",
+          "defaultValue": "running",
+          "options": [
+            "running",
+            "complete",
+            "error"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "typography",
+      "displayName": "Typography",
+      "category": "text-media",
+      "properties": [
+        {
+          "key": "text",
+          "label": "Text",
+          "type": "text",
+          "defaultValue": "Typography sample"
+        },
+        {
+          "key": "variant",
+          "label": "Variant",
+          "type": "select",
+          "defaultValue": "p",
+          "options": [
+            "h1",
+            "h2",
+            "h3",
+            "p",
+            "lead",
+            "large",
+            "small",
+            "muted",
+            "blockquote"
+          ]
+        }
+      ]
+    }
+  ]
+}
