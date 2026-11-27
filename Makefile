@@ -22,7 +22,8 @@ build: frontend-build
 	$(MAKE) backend-build
 
 run: frontend-build
-	$(GO) run ./cmd/sketchbox $(ARGS)
+	$(GO) run ./cmd/sketchbox -config config/config.example.unic
+# 	$(GO) run ./cmd/sketchbox $(ARGS)
 
 check-deb-arch:
 	@test "$$(dpkg --print-architecture)" = "amd64" || { echo "make deb currently supports native amd64 builds only" >&2; exit 1; }
