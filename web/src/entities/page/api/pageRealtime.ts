@@ -1,10 +1,15 @@
-import type { PageDocument } from "../model/page";
+import type { PageActivity, PageDocument } from "../model/page";
 
 export type PageConnectionStatus = "connecting" | "connected" | "disconnected";
 
 export interface PageSaveResult {
   page: PageDocument;
   indexStale: boolean;
+  undoAvailable: boolean;
+}
+
+export interface PageUndoResult extends PageSaveResult {
+  activity: PageActivity[];
 }
 
 export class PageRPCError extends Error {
@@ -24,11 +29,14 @@ export class PageRPCError extends Error {
 export interface PageRealtimeSession {
   readonly ready: Promise<PageDocument>;
   save(page: PageDocument): Promise<PageSaveResult>;
+  undo(expectedRevision: number): Promise<PageUndoResult>;
+  disableMCP(): Promise<boolean>;
   close(): void;
 }
 
 interface PageRealtimeCallbacks {
-  onPage: (page: PageDocument, source: string) => void;
+  onPage: (page: PageDocument, source: string, activity?: PageActivity[], undoAvailable?: boolean) => void;
+  onMCPStatus: (enabled: boolean) => void;
   onStatus: (status: PageConnectionStatus) => void;
 }
 
@@ -111,8 +119,25 @@ export function connectPage(pageID: string, callbacks: PageRealtimeCallbacks): P
     }
 
     if (message.method === pageChangedMethod) {
-      const params = message.params as { page?: PageDocument; source?: string } | undefined;
-      if (params?.page) callbacks.onPage(params.page, params.source ?? "unknown");
+      const params = message.params as {
+        page?: PageDocument;
+        source?: string;
+        activity?: PageActivity;
+        undoAvailable?: boolean;
+      } | undefined;
+      if (params?.page) {
+        callbacks.onPage(
+          params.page,
+          params.source ?? "unknown",
+          params.activity ? [params.activity] : undefined,
+          params.undoAvailable,
+        );
+      }
+      return;
+    }
+    if (message.method === "mcp/status_changed") {
+      const params = message.params as { mcpEnabled?: boolean } | undefined;
+      if (typeof params?.mcpEnabled === "boolean") callbacks.onMCPStatus(params.mcpEnabled);
       return;
     }
     if (message.id === undefined || message.id === null) return;
@@ -125,9 +150,9 @@ export function connectPage(pageID: string, callbacks: PageRealtimeCallbacks): P
       const error = message.error;
       const code = typeof error.code === "number" ? error.code : -32603;
       const payload = typeof error.data === "object" && error.data !== null
-        ? error.data as { page?: PageDocument; currentRevision?: number }
+        ? error.data as { page?: PageDocument; currentRevision?: number; activity?: PageActivity[]; undoAvailable?: boolean }
         : undefined;
-      if (payload?.page) callbacks.onPage(payload.page, "sync");
+      if (payload?.page) callbacks.onPage(payload.page, "sync", payload.activity, payload.undoAvailable);
       request.reject(new PageRPCError(
         typeof error.message === "string" ? error.message : "Ошибка JSON-RPC запроса.",
         code,
@@ -160,11 +185,18 @@ export function connectPage(pageID: string, callbacks: PageRealtimeCallbacks): P
       void call(activeSocket, "page/subscribe", { pageId: pageID })
         .then((result) => {
           if (closed || socket !== activeSocket) return;
-          const page = (result as { page?: PageDocument } | undefined)?.page;
+          const snapshot = result as {
+            page?: PageDocument;
+            activity?: PageActivity[];
+            undoAvailable?: boolean;
+            mcpEnabled?: boolean;
+          } | undefined;
+          const page = snapshot?.page;
           if (!page) throw new Error("Сервер не вернул документ страницы.");
           reconnectAttempt = 0;
           callbacks.onStatus("connected");
-          callbacks.onPage(page, "snapshot");
+          callbacks.onPage(page, "snapshot", snapshot.activity, snapshot.undoAvailable);
+          if (typeof snapshot.mcpEnabled === "boolean") callbacks.onMCPStatus(snapshot.mcpEnabled);
           settleReady(page);
         })
         .catch((cause: unknown) => {
@@ -202,7 +234,34 @@ export function connectPage(pageID: string, callbacks: PageRealtimeCallbacks): P
       }
       const result = await call(activeSocket, "page/save", { page }) as Partial<PageSaveResult> | undefined;
       if (!result?.page) throw new Error("Сервер не вернул сохранённую страницу.");
-      return { page: result.page, indexStale: result.indexStale === true };
+      return {
+        page: result.page,
+        indexStale: result.indexStale === true,
+        undoAvailable: result.undoAvailable === true,
+      };
+    },
+    async undo(expectedRevision) {
+      const activeSocket = socket;
+      if (!activeSocket) {
+        throw new Error("Нет соединения с сервером. Дождитесь переподключения и повторите действие.");
+      }
+      const result = await call(activeSocket, "page/undo", { pageId: pageID, expectedRevision }) as Partial<PageUndoResult> | undefined;
+      if (!result?.page) throw new Error("Сервер не вернул отменённую страницу.");
+      const page = result.page;
+      const activity = Array.isArray(result.activity) ? result.activity : [];
+      const undoAvailable = result.undoAvailable === true;
+      callbacks.onPage(page, "ui", activity, undoAvailable);
+      return { page, indexStale: result.indexStale === true, activity, undoAvailable };
+    },
+    async disableMCP() {
+      const activeSocket = socket;
+      if (!activeSocket) {
+        throw new Error("Нет соединения с сервером. Дождитесь переподключения и повторите действие.");
+      }
+      const result = await call(activeSocket, "mcp/disable", {}) as { enabled?: boolean } | undefined;
+      const enabled = result?.enabled === true;
+      callbacks.onMCPStatus(enabled);
+      return enabled;
     },
     close() {
       if (closed) return;

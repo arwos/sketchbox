@@ -1,7 +1,6 @@
 package sketch
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 
@@ -15,6 +14,12 @@ func (c *Controller) SavePage(routeID string, page documents.Page) (documents.Pa
 
 // SavePageFrom validates and persists a page, then publishes successful writes.
 func (c *Controller) SavePageFrom(routeID string, page documents.Page, source string) (documents.Page, error) {
+	c.historyMu.Lock()
+	defer c.historyMu.Unlock()
+	return c.savePageLocked(routeID, page, source, "update", true)
+}
+
+func (c *Controller) savePageLocked(routeID string, page documents.Page, source, action string, recordUndo bool) (documents.Page, error) {
 	routeID = strings.TrimSpace(routeID)
 	page.ID = strings.TrimSpace(page.ID)
 	page.Name = strings.TrimSpace(page.Name)
@@ -28,14 +33,7 @@ func (c *Controller) SavePageFrom(routeID string, page documents.Page, source st
 	if err := validateComponentNodes(page.Nodes, "nodes"); err != nil {
 		return documents.Page{}, fmt.Errorf("%w: %w", ErrInvalidPage, err)
 	}
-	if _, err := c.store.Load(page.ID); err != nil {
-		return documents.Page{}, err
-	}
-	saved, err := c.store.Save(page)
-	if err == nil || errors.Is(err, documents.ErrIndexSyncAfterSave) {
-		c.publish("page.updated", source, saved)
-	}
-	return saved, err
+	return c.persistPageLocked(routeID, page, source, action, recordUndo)
 }
 
 func validateComponentNodes(nodes []documents.Node, path string) error {

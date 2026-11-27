@@ -20,7 +20,7 @@ import {
   setPageDragPayload,
   updatePageNode,
 } from "@/entities/page";
-import type { Dimension, NodeDropTarget, PageConnectionStatus, PageDocument, PageDragPayload, PageNode, PageRealtimeSession, PageSummary } from "@/entities/page";
+import type { Dimension, NodeDropTarget, PageActivity, PageConnectionStatus, PageDocument, PageDragPayload, PageNode, PageRealtimeSession, PageSummary } from "@/entities/page";
 import { ComponentPalette } from "@/widgets/component-palette";
 import { PageInspector } from "@/widgets/page-inspector";
 
@@ -103,6 +103,24 @@ function nextPageName(pages: readonly PageSummary[]): string {
     if (!names.has(name.toLocaleLowerCase())) return name;
     number += 1;
   }
+}
+
+function activityActor(source: PageActivity["source"]): string {
+  if (source === "mcp") return "AI через MCP";
+  if (source === "system") return "Sketchbox";
+  return "Вы";
+}
+
+function activityAction(activity: PageActivity): string {
+  if (activity.action === "create") return "создал страницу";
+  if (activity.action === "undo") return "отменил последнее изменение";
+  if (activity.changes.length === 0) return "сохранил страницу";
+  return `изменил ${activity.changes.length} элементов`;
+}
+
+function nodeChangeLabel(kind: PageActivity["changes"][number]["kind"]): string {
+  const labels = { add: "Добавлен", update: "Изменён", move: "Перемещён", delete: "Удалён" };
+  return labels[kind];
 }
 
 function LayerBranch({
@@ -476,6 +494,11 @@ export function HomePage() {
   const [isCreatingPage, setIsCreatingPage] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<PageConnectionStatus>("disconnected");
+  const [mcpEnabled, setMCPEnabled] = useState<boolean | null>(null);
+  const [pageActivity, setPageActivity] = useState<PageActivity[]>([]);
+  const [undoAvailable, setUndoAvailable] = useState(false);
+  const [isUndoing, setIsUndoing] = useState(false);
+  const [isDisablingMCP, setIsDisablingMCP] = useState(false);
   const [pageListError, setPageListError] = useState("");
   const [error, setError] = useState("");
   const [announcement, setAnnouncement] = useState("");
@@ -521,6 +544,9 @@ export function HomePage() {
     let active = true;
     pageRef.current = null;
     setPage(null);
+    setPageActivity([]);
+    setUndoAvailable(false);
+    setMCPEnabled(null);
     selectNode("");
     setError("");
 
@@ -545,8 +571,19 @@ export function HomePage() {
       onStatus: (status) => {
         if (active) setConnectionStatus(status);
       },
-      onPage: (updatedPage, source) => {
+      onPage: (updatedPage, source, activity, nextUndoAvailable) => {
         if (!active || updatedPage.id !== pageID) return;
+        if (activity) {
+          setPageActivity((currentActivity) => {
+            const combined = source === "snapshot" ? activity : [...activity, ...currentActivity];
+            const unique = new Map<string, PageActivity>();
+            for (const item of combined) unique.set(`${item.revision}:${item.action}:${item.source}`, item);
+            return [...unique.values()]
+              .sort((left, right) => right.revision - left.revision)
+              .slice(0, 50);
+          });
+        }
+        if (nextUndoAvailable !== undefined) setUndoAvailable(nextUndoAvailable);
         setPages((currentPages) => {
           const summary = { id: updatedPage.id, name: updatedPage.name, updatedAt: updatedPage.updatedAt };
           const found = currentPages.some((item) => item.id === updatedPage.id);
@@ -569,6 +606,9 @@ export function HomePage() {
             ? "Страница обновлена через MCP"
             : "Загружена новая версия страницы");
         }
+      },
+      onMCPStatus: (enabled) => {
+        if (active) setMCPEnabled(enabled);
       },
     });
     pageRealtimeRef.current = session;
@@ -596,6 +636,45 @@ export function HomePage() {
     const nextURL = `/pages/${encodeURIComponent(pageID)}`;
     window.history.pushState(null, "", nextURL);
     setRoute({ pageID, valid: true });
+  }
+
+  async function handleUndo() {
+    const current = pageRef.current;
+    const session = pageRealtimeRef.current;
+    if (!current || !session || !undoAvailable) return;
+    setIsUndoing(true);
+    setError("");
+    try {
+      const result = await session.undo(current.revision);
+      pageRef.current = result.page;
+      setPage(result.page);
+      setPageActivity(result.activity);
+      setUndoAvailable(result.undoAvailable);
+      setAnnouncement("Последнее изменение отменено");
+    } catch (cause) {
+      if (cause instanceof PageRPCError && cause.code === -32009) {
+        setError("Страница уже изменилась в другом соединении. Загружена актуальная версия; Undo не выполнен.");
+      } else {
+        setError(cause instanceof Error ? cause.message : "Не удалось отменить последнее изменение");
+      }
+    } finally {
+      setIsUndoing(false);
+    }
+  }
+
+  async function handleDisableMCP() {
+    const session = pageRealtimeRef.current;
+    if (!session || !mcpEnabled) return;
+    setIsDisablingMCP(true);
+    setError("");
+    try {
+      await session.disableMCP();
+      setAnnouncement("MCP отключён до следующего запуска Sketchbox");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Не удалось отключить MCP");
+    } finally {
+      setIsDisablingMCP(false);
+    }
   }
 
   async function handleCreatePage() {
@@ -827,6 +906,67 @@ export function HomePage() {
           {isSaving ? "Сохранение…" : connectionStatus === "connected" ? "Синхронизация активна" : connectionStatus === "connecting" ? "Подключение…" : page ? "Связь потеряна · переподключение" : "Локальное рабочее пространство"}
         </span>
       </header>
+
+      {page ? (
+        <section aria-label="Активность и действия страницы" className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-300 bg-white px-3 py-2 sm:px-5">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-neutral-700">
+            <span className="font-medium">MCP: {mcpEnabled === null ? "проверяется…" : mcpEnabled ? "включён" : "отключён"}</span>
+            {mcpEnabled ? (
+              <button
+                type="button"
+                onClick={handleDisableMCP}
+                disabled={isDisablingMCP || connectionStatus !== "connected"}
+                className="min-h-11 rounded-md border border-neutral-400 px-3 text-xs font-medium text-neutral-900 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {isDisablingMCP ? "Отключаем…" : "Отключить MCP"}
+              </button>
+            ) : null}
+            <span className="text-neutral-500">MCP-изменения применяются сразу</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={!undoAvailable || isUndoing || connectionStatus !== "connected"}
+              className="min-h-11 rounded-md border border-neutral-900 bg-neutral-950 px-3 text-xs font-medium text-white hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:border-neutral-300 disabled:bg-neutral-100 disabled:text-neutral-500"
+            >
+              {isUndoing ? "Отменяем…" : "Отменить последнее изменение"}
+            </button>
+            <details className="relative">
+              <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-md border border-neutral-300 px-3 text-xs font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+                Журнал ({pageActivity.length})
+              </summary>
+              <div className="absolute right-0 z-20 mt-2 max-h-80 w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-neutral-300 bg-white p-3 shadow-lg">
+                {pageActivity.length === 0 ? (
+                  <p className="text-xs leading-5 text-neutral-600">Изменений пока нет.</p>
+                ) : (
+                  <ol className="space-y-3">
+                    {pageActivity.map((item) => (
+                      <li key={`${item.revision}:${item.action}:${item.source}`} className="border-b border-neutral-200 pb-3 last:border-0 last:pb-0">
+                        <div className="flex items-baseline justify-between gap-2 text-xs">
+                          <span className="font-medium text-neutral-900">{activityActor(item.source)} · {activityAction(item)}</span>
+                          <time className="shrink-0 text-[10px] text-neutral-500" dateTime={item.occurredAt}>{new Date(item.occurredAt).toLocaleTimeString()}</time>
+                        </div>
+                        {item.changes.length > 0 ? (
+                          <ul className="mt-1 space-y-1 text-xs leading-4 text-neutral-600">
+                            {item.changes.slice(0, 5).map((change) => (
+                              <li key={`${change.kind}:${change.nodeId}`}>
+                                {nodeChangeLabel(change.kind)} {getComponentDefinition(change.componentType)?.displayName ?? change.componentType} · {change.nodeId.slice(0, 8)}
+                              </li>
+                            ))}
+                            {item.changesTruncated ? <li>Остальные изменения скрыты</li> : null}
+                          </ul>
+                        ) : null}
+                        <p className="mt-1 text-[10px] text-neutral-500">Ревизия {item.revision}</p>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </div>
+            </details>
+          </div>
+        </section>
+      ) : null}
 
       {error || pageListError ? (
         <div className="border-b border-neutral-300 bg-neutral-100 px-4 py-2 text-sm text-neutral-900" role="alert">

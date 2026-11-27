@@ -34,4 +34,13 @@
 - PASS `pnpm --dir web run lint` — Oxlint.
 - PASS `git diff --check`.
 - NOT RUN — браузерное подключение к `/api/rpc`, изменение страницы из MCP с открытым UI, stale-revision ответ `-32009`, Origin rejection, переподключение после потери связи и runtime shutdown WebSocket. Автоматические tests не добавлялись и не запускались.
-- Для оставшегося runtime-плана F05 выполнить MCP transport/tool сценарии и F05-T04: журнал источника операции, отключение MCP и Undo.
+- Для оставшегося runtime-плана F05 выполнить MCP transport/tool сценарии и проверку F05-T04.
+
+## F05-T04 — журнал активности, управление MCP и Undo
+
+- PASS `GOCACHE=/tmp/sketchbox-f05-t04-gocache go build -o /tmp/sketchbox-f05-t04-build ./cmd/sketchbox` — Go binary собран. Go вывел предупреждение о недоступной записи stat cache вне workspace; команда завершилась кодом 0.
+- PASS `GOCACHE=/tmp/sketchbox-f05-t04-gocache go vet ./...`.
+- PASS `pnpm --dir web run build` — TypeScript и Vite production build.
+- PASS `pnpm --dir web run lint` — Oxlint.
+- PASS `git diff --check`.
+- NOT RUN — runtime MCP disable и проверка 404 после отключения; журнал после вызова MCP; Undo add/update/move/delete; конфликт revision во время Undo; синхронизация статуса в нескольких вкладках. Автоматические tests не добавлялись и не запускались.

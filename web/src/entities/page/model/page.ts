@@ -44,3 +44,19 @@ export interface PageSummary {
   name: string;
   updatedAt: string;
 }
+
+export interface PageNodeChange {
+  kind: "add" | "update" | "move" | "delete";
+  nodeId: string;
+  componentType: string;
+}
+
+export interface PageActivity {
+  type: string;
+  source: "ui" | "mcp" | "system";
+  action: "create" | "update" | "undo";
+  revision: number;
+  occurredAt: string;
+  changes: PageNodeChange[];
+  changesTruncated?: boolean;
+}

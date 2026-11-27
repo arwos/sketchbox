@@ -3,7 +3,6 @@ package sketch
 import (
 	"crypto/rand"
 	"encoding/hex"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -35,9 +34,27 @@ func (c *Controller) CreatePageFrom(name string, source string) (documents.Page,
 	if err := page.Validate(); err != nil {
 		return documents.Page{}, fmt.Errorf("%w: %w", ErrInvalidPage, err)
 	}
+	c.historyMu.Lock()
+	defer c.historyMu.Unlock()
 	saved, err := c.store.Save(page)
-	if err == nil || errors.Is(err, documents.ErrIndexSyncAfterSave) {
-		c.publish("page.created", source, saved)
+	if persisted(err) {
+		activity := PageActivity{
+			Type:       "page.created",
+			Source:     source,
+			Action:     "create",
+			Revision:   saved.Revision,
+			OccurredAt: saved.UpdatedAt.UTC().Format(time.RFC3339Nano),
+			Changes:    []NodeChange{},
+		}
+		c.appendActivityLocked(saved.ID, activity)
+		c.publish(PageEvent{
+			Type:          "page.created",
+			Source:        source,
+			Action:        "create",
+			Page:          saved,
+			Activity:      activity,
+			UndoAvailable: false,
+		})
 	}
 	return saved, err
 }

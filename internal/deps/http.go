@@ -16,7 +16,7 @@ import (
 // HTTPHandler composes the user interface, page API, and optional MCP endpoint.
 type HTTPHandler struct {
 	mux    *http.ServeMux
-	mcp    *mcphandler.Handler
+	mcp    *mcpGate
 	rpc    *rpcws.Handler
 	events *sketch.EventHub
 }
@@ -34,7 +34,18 @@ func NewHTTPHandler(store *documents.Store, configuration settings.Settings) (*H
 
 	mux := http.NewServeMux()
 	api.RegisterPageRoutes(mux, pageController)
-	websocketEndpoint, err := rpcws.NewHandler(pageController, events, []string{
+	var mcpEndpoint *mcphandler.Handler
+	if configuration.MCPEnabled {
+		mcpEndpoint, err = mcphandler.NewHandler(pageController, []string{
+			fmt.Sprintf("http://127.0.0.1:%d", configuration.Port),
+			fmt.Sprintf("http://localhost:%d", configuration.Port),
+		})
+		if err != nil {
+			return nil, err
+		}
+	}
+	mcpControl := newMCPGate(configuration.MCPEnabled, mcpEndpoint, events)
+	websocketEndpoint, err := rpcws.NewHandler(pageController, events, mcpControl, []string{
 		fmt.Sprintf("http://127.0.0.1:%d", configuration.Port),
 		fmt.Sprintf("http://localhost:%d", configuration.Port),
 	})
@@ -42,23 +53,10 @@ func NewHTTPHandler(store *documents.Store, configuration settings.Settings) (*H
 		return nil, err
 	}
 	mux.Handle("GET "+rpcws.EndpointPath, websocketEndpoint)
+	mux.Handle("/mcp", mcpControl)
 	mux.Handle("/api", http.NotFoundHandler())
 	mux.Handle("/api/", http.NotFoundHandler())
-	handler := &HTTPHandler{mux: mux, rpc: websocketEndpoint, events: events}
-	if configuration.MCPEnabled {
-		port := configuration.Port
-		mcpEndpoint, err := mcphandler.NewHandler(pageController, []string{
-			fmt.Sprintf("http://127.0.0.1:%d", port),
-			fmt.Sprintf("http://localhost:%d", port),
-		})
-		if err != nil {
-			return nil, err
-		}
-		handler.mcp = mcpEndpoint
-		mux.Handle("/mcp", mcpEndpoint)
-	} else {
-		mux.Handle("/mcp", http.NotFoundHandler())
-	}
+	handler := &HTTPHandler{mux: mux, mcp: mcpControl, rpc: websocketEndpoint, events: events}
 	mux.Handle("/mcp/", http.NotFoundHandler())
 	mux.Handle("/", ui)
 	return handler, nil

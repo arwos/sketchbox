@@ -11,9 +11,13 @@ const documentEventBufferSize = 16
 
 // PageEvent describes a page document that has already been persisted.
 type PageEvent struct {
-	Type   string         `json:"type"`
-	Source string         `json:"source"`
-	Page   documents.Page `json:"page"`
+	Type          string         `json:"type"`
+	Source        string         `json:"source"`
+	Action        string         `json:"action,omitempty"`
+	Page          documents.Page `json:"page,omitempty"`
+	Activity      PageActivity   `json:"activity,omitempty"`
+	UndoAvailable bool           `json:"undoAvailable"`
+	MCPEnabled    *bool          `json:"mcpEnabled,omitempty"`
 }
 
 // EventHub distributes persisted page events to live UI connections.
@@ -63,7 +67,7 @@ func (hub *EventHub) Publish(event PageEvent) {
 	hub.mu.Lock()
 	defer hub.mu.Unlock()
 	for id, subscriber := range hub.subscribers {
-		if subscriber.pageID != event.Page.ID {
+		if event.Page.ID != "" && subscriber.pageID != event.Page.ID {
 			continue
 		}
 		select {
