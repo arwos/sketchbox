@@ -15,6 +15,7 @@
 - Корневой `make build` собирает frontend, затем вызывает нативный `go build ./cmd/sketchbox`; имя результата выбирает Go для целевой ОС (`sketchbox` на Unix-подобных системах и `sketchbox.exe` на Windows). CGO включается штатной конфигурацией Go и требует C toolchain целевой ОС для `go-sqlite3`.
 - Backend встраивает production Vite assets через `internal/webui/handler.go` и каталог компонентов через `internal/services/componentcatalog`; JSON-страница остаётся отдельным рабочим документом пользователя. SQLite schema v1 хранится в `internal/services/documents/migrations/001_pages.sql` и включается через `embed.FS`.
 - Проверена только Linux-сборка. Нативную сборку и запуск на macOS и Windows следует выполнить на соответствующих ОС до объявления полной release-матрицы; этот шаг не подтверждает их runtime-поведение.
+- Повторный acceptance audit: F06-T01 оставлен в `[!]`, потому что критерий требует native build и запуск UI на всех трёх ОС, а текущий checkout работает только на Linux. Проверка `go env GOOS GOARCH CGO_ENABLED CC` подтвердила `linux/amd64`, CGO=1 и `gcc`; MinGW, osxcross/Xcode tools и Wine отсутствуют. Git remote, `.github/workflows` и подключённый GitHub runner недоступны. Разблокировать задачу можно только native acceptance на macOS и Windows runner’ах; Linux cross-build не заменит эти проверки.
 
 ## F06-T02 — Debian package
 

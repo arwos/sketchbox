@@ -23,7 +23,9 @@
 - PASS `go vet ./...`.
 - PASS `pnpm --dir web run build` — TypeScript и production Vite assets собраны.
 - PASS `git diff --check`.
-- NOT RUN — запуск локального UI и проверка Node.js runtime-независимости; нативные сборки и запуск UI на macOS/Windows недоступны на этом Linux-хосте. Автоматические tests не запускались.
+- PASS Linux runtime evidence из F01-T02: `XDG_CONFIG_HOME=/tmp/sketchbox-no-config ./sketchbox` запускал native binary без Node.js; `/` вернул `200 text/html`, `/api/unknown` — `404`, `ss` подтвердил bind на `127.0.0.1:8080`.
+- BLOCKED — native build, startup и локальный UI на macOS и Windows не выполнены. Текущий host сообщает `linux/amd64`, `CGO_ENABLED=1`, `CC=gcc`; platform cross toolchains отсутствуют. `git remote -v` пуст, `.github/workflows` и подключённый runner отсутствуют. Нужны native runners этих ОС.
+- NOT RUN — автоматические tests в рамках F06-T01.
 
 ### F06-T02 — Debian package amd64
 
