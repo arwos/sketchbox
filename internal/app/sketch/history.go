@@ -59,7 +59,7 @@ func (c *Controller) History(pageID string) PageHistory {
 	copyActivity := make([]PageActivity, len(activity))
 	for index, item := range activity {
 		copyActivity[index] = item
-		copyActivity[index].Changes = append([]NodeChange(nil), item.Changes...)
+		copyActivity[index].Changes = cloneNodeChanges(item.Changes)
 	}
 	return PageHistory{
 		Activity:      copyActivity,
@@ -112,7 +112,7 @@ func (c *Controller) historyLocked(pageID string) PageHistory {
 	copyActivity := make([]PageActivity, len(activity))
 	for index, item := range activity {
 		copyActivity[index] = item
-		copyActivity[index].Changes = append([]NodeChange(nil), item.Changes...)
+		copyActivity[index].Changes = cloneNodeChanges(item.Changes)
 	}
 	return PageHistory{Activity: copyActivity, UndoAvailable: len(c.undoStacks[pageID]) > 0}
 }
@@ -152,13 +152,19 @@ func (c *Controller) persistPageLocked(routeID string, page documents.Page, sour
 }
 
 func (c *Controller) appendActivityLocked(pageID string, activity PageActivity) {
-	activity.Changes = append([]NodeChange(nil), activity.Changes...)
+	activity.Changes = cloneNodeChanges(activity.Changes)
 	entries := c.activities[pageID]
 	entries = append([]PageActivity{activity}, entries...)
 	if len(entries) > maximumActivityEntries {
 		entries = entries[:maximumActivityEntries]
 	}
 	c.activities[pageID] = entries
+}
+
+func cloneNodeChanges(changes []NodeChange) []NodeChange {
+	cloned := make([]NodeChange, len(changes))
+	copy(cloned, changes)
+	return cloned
 }
 
 func (c *Controller) pushUndoLocked(pageID string, page documents.Page) {

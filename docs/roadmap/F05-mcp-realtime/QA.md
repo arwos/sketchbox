@@ -44,3 +44,8 @@
 - PASS `pnpm --dir web run lint` — Oxlint.
 - PASS `git diff --check`.
 - NOT RUN — runtime MCP disable и проверка 404 после отключения; журнал после вызова MCP; Undo add/update/move/delete; конфликт revision во время Undo; синхронизация статуса в нескольких вкладках. Автоматические tests не добавлялись и не запускались.
+- Исправление после runtime-отчёта: пустой список изменений сохраняется как JSON `[]`, а realtime-клиент приводит `null` или отсутствующий `changes` к пустому списку.
+- PASS `pnpm --dir web run build` — TypeScript и production Vite build после нормализации activity.
+- PASS `GOCACHE=/tmp/sketchbox-fix-gocache go build -o /tmp/sketchbox-fix-build ./cmd/sketchbox` — Go binary собран после frontend build; Go вывел предупреждение о недоступной записи stat cache в read-only GVM cache, команда завершилась кодом 0.
+- PASS `git diff --check`.
+- NOT RUN — автоматические tests и runtime-повтор создания новой страницы после исправления.

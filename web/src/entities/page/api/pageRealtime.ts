@@ -61,6 +61,23 @@ interface RPCMessage {
 
 const pageChangedMethod = "page/changed";
 
+function normalizePageActivity(value: unknown): PageActivity | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const activity = value as PageActivity;
+  return {
+    ...activity,
+    changes: Array.isArray(activity.changes) ? activity.changes : [],
+  };
+}
+
+function normalizePageActivities(value: unknown): PageActivity[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.flatMap((entry) => {
+    const activity = normalizePageActivity(entry);
+    return activity ? [activity] : [];
+  });
+}
+
 export function connectPage(pageID: string, callbacks: PageRealtimeCallbacks): PageRealtimeSession {
   let socket: WebSocket | null = null;
   let reconnectTimer: number | undefined;
@@ -126,10 +143,11 @@ export function connectPage(pageID: string, callbacks: PageRealtimeCallbacks): P
         undoAvailable?: boolean;
       } | undefined;
       if (params?.page) {
+        const activity = normalizePageActivity(params.activity);
         callbacks.onPage(
           params.page,
           params.source ?? "unknown",
-          params.activity ? [params.activity] : undefined,
+          activity ? [activity] : undefined,
           params.undoAvailable,
         );
       }
@@ -152,7 +170,9 @@ export function connectPage(pageID: string, callbacks: PageRealtimeCallbacks): P
       const payload = typeof error.data === "object" && error.data !== null
         ? error.data as { page?: PageDocument; currentRevision?: number; activity?: PageActivity[]; undoAvailable?: boolean }
         : undefined;
-      if (payload?.page) callbacks.onPage(payload.page, "sync", payload.activity, payload.undoAvailable);
+      if (payload?.page) {
+        callbacks.onPage(payload.page, "sync", normalizePageActivities(payload.activity), payload.undoAvailable);
+      }
       request.reject(new PageRPCError(
         typeof error.message === "string" ? error.message : "Ошибка JSON-RPC запроса.",
         code,
@@ -195,7 +215,7 @@ export function connectPage(pageID: string, callbacks: PageRealtimeCallbacks): P
           if (!page) throw new Error("Сервер не вернул документ страницы.");
           reconnectAttempt = 0;
           callbacks.onStatus("connected");
-          callbacks.onPage(page, "snapshot", snapshot.activity, snapshot.undoAvailable);
+          callbacks.onPage(page, "snapshot", normalizePageActivities(snapshot.activity), snapshot.undoAvailable);
           if (typeof snapshot.mcpEnabled === "boolean") callbacks.onMCPStatus(snapshot.mcpEnabled);
           settleReady(page);
         })
@@ -248,7 +268,7 @@ export function connectPage(pageID: string, callbacks: PageRealtimeCallbacks): P
       const result = await call(activeSocket, "page/undo", { pageId: pageID, expectedRevision }) as Partial<PageUndoResult> | undefined;
       if (!result?.page) throw new Error("Сервер не вернул отменённую страницу.");
       const page = result.page;
-      const activity = Array.isArray(result.activity) ? result.activity : [];
+      const activity = normalizePageActivities(result.activity) ?? [];
       const undoAvailable = result.undoAvailable === true;
       callbacks.onPage(page, "ui", activity, undoAvailable);
       return { page, indexStale: result.indexStale === true, activity, undoAvailable };
