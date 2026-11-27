@@ -1,0 +1,46 @@
+export type DimensionUnit = "%" | "em" | "vw" | "vh";
+
+export interface Dimension {
+  value: number;
+  unit: DimensionUnit;
+}
+
+export interface PageNode {
+  id: string;
+  type: string;
+  props: Record<string, unknown>;
+  layout: {
+    width?: Dimension;
+    height?: Dimension;
+    x?: Dimension;
+    y?: Dimension;
+    autoLayout: boolean;
+    direction?: "row" | "column";
+    gap?: Dimension;
+    padding?: {
+      top: Dimension;
+      right: Dimension;
+      bottom: Dimension;
+      left: Dimension;
+    };
+    alignItems?: "start" | "center" | "end" | "stretch";
+    justifyContent?: "start" | "center" | "end" | "space-between" | "space-around" | "space-evenly";
+  };
+  children: PageNode[];
+}
+
+export interface PageDocument {
+  schemaVersion: 1;
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+  revision: number;
+  nodes: PageNode[];
+}
+
+export interface PageSummary {
+  id: string;
+  name: string;
+  updatedAt: string;
+}

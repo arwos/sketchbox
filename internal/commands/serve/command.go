@@ -7,11 +7,20 @@ import (
 	"time"
 
 	"github.com/arwos/sketchbox/internal/deps"
+	"github.com/arwos/sketchbox/internal/services/documents"
 	"github.com/arwos/sketchbox/internal/settings"
 )
 
-func Run(ctx context.Context, configuration settings.Settings) error {
-	handler, err := deps.NewHTTPHandler()
+func Run(ctx context.Context, configuration settings.Settings) (runErr error) {
+	store, err := documents.OpenDefaultStore()
+	if err != nil {
+		return err
+	}
+	defer func() {
+		runErr = errors.Join(runErr, store.Close())
+	}()
+
+	handler, err := deps.NewHTTPHandler(store)
 	if err != nil {
 		return err
 	}

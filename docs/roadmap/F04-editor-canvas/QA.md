@@ -11,4 +11,13 @@
 
 ## Команды и результаты
 
-Проверки не запускались; реализация не начата.
+### F04-T01 — выбор и загрузка страниц
+
+- PASS `GOCACHE=/tmp/sketchbox-gocache go build ./...` — Go-пакеты собраны.
+- PASS `GOCACHE=/tmp/sketchbox-gocache go vet ./...` — статический анализ Go завершился без замечаний.
+- PASS `pnpm --dir web run build` — TypeScript typecheck и Vite production build завершились с кодом 0.
+- PASS `pnpm --dir web run lint` — Oxlint завершился с кодом 0.
+- PASS `git diff --check` — проверка whitespace и конфликтных маркеров.
+- PASS — code review маршрутизации и API-потока: создание переходит на `/pages/{id}`; прямая загрузка читает документ из `GET /api/pages/{id}`; создание и изменения используют persistent Store через API; список страниц берётся из SQLite-индекса.
+- NOT RUN — браузерная проверка создания страницы, прямого открытия `/pages/{pageID}` и обновления браузера с повторной загрузкой того же JSON-документа.
+- NOT RUN — автоматизированные тесты; в этой задаче они не добавлялись и не запускались.
