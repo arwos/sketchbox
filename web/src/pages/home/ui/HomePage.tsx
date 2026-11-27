@@ -29,6 +29,14 @@ interface PageRoute {
   valid: boolean;
 }
 
+const canvasPresets = [
+  { id: "desktop", label: "Desktop", width: 1440, height: 900 },
+  { id: "tablet", label: "Tablet", width: 768, height: 1024 },
+  { id: "mobile", label: "Mobile", width: 390, height: 844 },
+] as const;
+
+type CanvasPresetID = (typeof canvasPresets)[number]["id"];
+
 function readPageRoute(): PageRoute {
   const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
   if (pathname === "/") return { pageID: null, valid: true };
@@ -374,6 +382,7 @@ function CanvasNode({
         display: "flex",
         flex: "1 1 auto",
         flexDirection: node.layout.direction ?? "column",
+        flexWrap: node.layout.direction === "row" ? "wrap" : "nowrap",
         gap: dimensionToCSS(node.layout.gap, { value: 1, unit: "em" }),
         paddingTop: dimensionToCSS(node.layout.padding?.top, { value: 1, unit: "em" }),
         paddingRight: dimensionToCSS(node.layout.padding?.right, { value: 1, unit: "em" }),
@@ -486,6 +495,7 @@ export function HomePage() {
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [page, setPage] = useState<PageDocument | null>(null);
   const [selectedNodeID, setSelectedNodeID] = useState("");
+  const [canvasPresetID, setCanvasPresetID] = useState<CanvasPresetID>("desktop");
   const [rootDropActive, setRootDropActive] = useState(false);
   const [isPageListLoading, setIsPageListLoading] = useState(true);
   const [isPageLoading, setIsPageLoading] = useState(Boolean(route.pageID));
@@ -762,6 +772,7 @@ export function HomePage() {
   const selectedLocation = page && selectedNodeID ? findNodeLocation(page.nodes, selectedNodeID) : null;
   const selectedNode = selectedLocation?.node ?? null;
   const selectedParent = page && selectedLocation?.parentID ? findNodeLocation(page.nodes, selectedLocation.parentID)?.node ?? null : null;
+  const canvasPreset = canvasPresets.find((preset) => preset.id === canvasPresetID) ?? canvasPresets[0];
   const routePageMissingFromList = route.pageID && page && !pages.some((summary) => summary.id === route.pageID);
 
   return (
@@ -842,7 +853,7 @@ export function HomePage() {
           )}
         </aside>
 
-        <main className="flex min-h-[22rem] items-start justify-center bg-neutral-100 p-4 sm:p-5 md:p-8">
+        <main className="flex min-h-[22rem] min-w-0 items-start justify-center bg-neutral-100 p-4 sm:p-5 md:p-8">
           <section
             aria-labelledby="canvas-title"
             onDragOver={handleCanvasDragOver}
@@ -850,37 +861,63 @@ export function HomePage() {
               if (dragLeftTarget(event)) setRootDropActive(false);
             }}
             onDrop={handleCanvasDrop}
-            className={`min-h-80 w-full max-w-5xl border border-dashed bg-white p-4 sm:p-5 md:p-8 ${rootDropActive ? "border-neutral-950 ring-2 ring-neutral-300" : "border-neutral-400"}`}
+            className={`min-h-80 w-full min-w-0 max-w-5xl border border-dashed bg-white p-4 sm:p-5 md:p-8 ${rootDropActive ? "border-neutral-950 ring-2 ring-neutral-300" : "border-neutral-400"}`}
           >
             {isPageLoading ? (
               <div className="grid min-h-64 place-items-center text-sm text-neutral-600" role="status">Загружаем страницу…</div>
             ) : page ? (
               <div className="w-full">
-                <div className="mb-5 flex items-center justify-between gap-3 border-b border-neutral-200 pb-3">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-3">
                   <div className="min-w-0">
                     <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Холст</p>
                     <h1 id="canvas-title" className="mt-1 truncate text-lg font-semibold tracking-tight">{page.name}</h1>
+                    <p className="mt-1 text-[11px] leading-4 text-neutral-500">У всех устройств одно дерево слоёв и общие значения layout.</p>
                   </div>
-                  <span className="shrink-0 text-xs text-neutral-600">{countPageNodes(page.nodes)} элементов</span>
-                </div>
-                {page.nodes.length === 0 ? (
-                  <div className="grid min-h-64 place-items-center px-4 text-center">
-                    <div className="max-w-md">
-                      <h2 className="text-xl font-semibold tracking-tight">Пустая страница</h2>
-                      <p className="mt-2 text-sm leading-6 text-neutral-600">Нажмите компонент в каталоге или перетащите его сюда. Изменения сохраняются в локальный JSON документа.</p>
+                  <div className="flex min-w-0 flex-wrap items-center gap-3">
+                    <div role="group" aria-label="Размер холста" className="inline-flex rounded-md border border-neutral-300 bg-white p-1">
+                      {canvasPresets.map((preset) => {
+                        const active = preset.id === canvasPresetID;
+                        return (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            aria-label={`${preset.label}: ${preset.width} на ${preset.height} пикселей`}
+                            aria-pressed={active}
+                            onClick={() => setCanvasPresetID(preset.id)}
+                            className={`min-h-11 min-w-16 cursor-pointer rounded-sm px-2 py-1 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${active ? "bg-neutral-950 font-medium text-white" : "text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950"}`}
+                          >
+                            <span className="block">{preset.label}</span>
+                            <span className={`mt-0.5 block text-[10px] ${active ? "text-neutral-300" : "text-neutral-500"}`}>{preset.width}×{preset.height}</span>
+                          </button>
+                        );
+                      })}
                     </div>
+                    <span className="shrink-0 text-xs text-neutral-600">{countPageNodes(page.nodes)} элементов</span>
                   </div>
-                ) : (
+                </div>
+                <div
+                  className="w-full overflow-auto rounded-sm border border-neutral-300 bg-neutral-100 p-3"
+                  style={{ height: "68vh", minHeight: "28rem", maxHeight: "calc(100vh - 12rem)" }}
+                >
                   <div
-                    aria-label="Холст прототипа"
-                    className="relative w-full overflow-auto rounded-sm border border-neutral-300 bg-white"
-                    style={{ height: "68vh", minHeight: "36rem", maxHeight: "calc(100vh - 12rem)", containerType: "size" }}
+                    role="region"
+                    aria-label={`${canvasPreset.label}, холст ${canvasPreset.width} на ${canvasPreset.height} пикселей`}
+                    className="relative mx-auto border border-neutral-300 bg-white"
+                    style={{ width: canvasPreset.width, height: canvasPreset.height, containerType: "size" }}
                   >
+                    {page.nodes.length === 0 ? (
+                      <div className="absolute inset-0 grid place-items-center px-4 text-center">
+                        <div className="max-w-md">
+                          <h2 className="text-xl font-semibold tracking-tight">Пустая страница</h2>
+                          <p className="mt-2 text-sm leading-6 text-neutral-600">Нажмите компонент в каталоге или перетащите его сюда. Изменения сохраняются в локальный JSON документа.</p>
+                        </div>
+                      </div>
+                    ) : null}
                     {page.nodes.map((node) => (
                       <CanvasNode key={node.id} node={node} parentAutoLayout={false} selectedNodeID={selectedNodeID} onSelect={selectNode} onDropPayload={handlePageDrop} />
                     ))}
                   </div>
-                )}
+                </div>
               </div>
             ) : route.valid && !route.pageID ? (
               <div className="grid min-h-64 place-items-center px-4 text-center">

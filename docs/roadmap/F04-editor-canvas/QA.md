@@ -44,3 +44,13 @@
 - PASS — code review отрисовки: свойства preview влияют на WireframePreview; свободное позиционирование применяет x/y и размеры; Auto Layout управляет flex direction, gap, padding и alignment; vw/vh привязаны к размеру холста.
 - NOT RUN — браузерная проверка редактирования полей, отображения разных режимов и подтверждения сброса координат.
 - NOT RUN — автоматизированные тесты; в этой задаче они не добавлялись и не запускались.
+
+### F04-T04 — пресеты размера холста
+
+- PASS `pnpm --dir web run build` — TypeScript typecheck и Vite production build завершились с кодом 0.
+- PASS `pnpm --dir web run lint` — Oxlint завершился с кодом 0.
+- PASS `git diff --check` — проверка whitespace и конфликтных маркеров.
+- PASS — code review выбора preset: переключение обновляет только React-state и размеры CSS-контейнера; mutation queue, `page.nodes`, props/layout и API сохранения не вызываются.
+- PASS — code review общей геометрии: viewport контейнер является size query container с явными размерами пресета; `%` reflow использует ширину общего родителя, `vw/vh` пересчитываются от активного canvas container, Auto Layout остаётся общим для всех пресетов.
+- NOT RUN — браузерная проверка размеров 1440×900, 768×1024 и 390×844, прокрутки desktop/mobile canvas и визуального row/column/% reflow.
+- NOT RUN — автоматизированные тесты; в этой задаче они не добавлялись и не запускались.
