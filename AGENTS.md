@@ -19,3 +19,9 @@
 - `make run` — собирает frontend и запускает Go-сервис в foreground; по умолчанию UI доступен на `http://127.0.0.1:8080`.
 - `make run ARGS="-config /path/to/config.unic"` — запускает сервис с явным UNIC-файлом. По умолчанию читается `os.UserConfigDir()/sketchbox/config.unic`; отсутствие файла включает порт 8080. Любой порт привязан к `127.0.0.1`.
 - `GOCACHE=/tmp/sketchbox-gocache go test ./...` и `GOCACHE=/tmp/sketchbox-gocache go vet ./...` — успешно на Linux.
+
+## Дополнительная проверка F06-T02
+
+- `make deb` теперь собирает полный frontend/backend build и amd64 Debian-пакет через `deb-builder`; для этого нужны `dpkg-deb` и `deb-builder` v1.2.0.
+- В managed workspace полный target останавливается на `pnpm install --frozen-lockfile` с `ERR_PNPM_STORE_DIR_OPEN_OPERATION_LOCK` из-за read-only store lock. Frontend build и catalog export проходят отдельно; после них проверен packaging stage через `make -o frontend-build deb`.
+- Проверка пакета подтверждает payload и метаданные, но не заменяет установку и запуск в disposable Debian-среде; runtime acceptance ещё не выполнялась.

@@ -1,0 +1,23 @@
+ver: "2"
+packages:
+  - package: sketchbox
+    source: sketchbox
+    version: "0:0.1.0"
+    architecture:
+      - amd64
+    maintainer: Sketchbox Maintainers <maintainers@sketchbox.invalid>
+    homepage: https://github.com/arwos/sketchbox
+    description:
+      - Local wireframe prototyping editor
+      - Browser UI and MCP endpoint bound to loopback.
+    section: web
+    priority: optional
+    control:
+      depends:
+        - libc6
+    data:
+      usr/bin/sketchbox: sketchbox
+      usr/share/sketchbox/assets: ~internal/webui/assets/dist
+      usr/share/sketchbox/migrations/sqlite: ~internal/services/documents/migrations
+      usr/share/doc/sketchbox/README.md: README.md
+      usr/share/doc/sketchbox/config.example.unic: config/config.example.unic

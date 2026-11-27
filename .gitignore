@@ -5,3 +5,4 @@ internal/webui/assets/dist/
 .playwright-mcp/
 /sketchbox
 /sketchbox.exe
+/dist/
