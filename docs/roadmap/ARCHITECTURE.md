@@ -1,6 +1,6 @@
 # Sketchbox — архитектура и дорожная карта
 
-Дата согласования: 2026-11-27. Состояние: план согласован; F01–F02 реализованы, F03 выполняется, F04–F06 предстоят.
+Дата согласования: 2026-11-27. Состояние: план согласован; F01–F03 реализованы, F04–F06 предстоят.
 
 ## Назначение и границы
 
@@ -88,7 +88,8 @@ Sketchbox — локальный редактор статичных wireframe-�
 - internal/transport/handlers/api и websocket: API UI и WebSocket JSON-RPC.
 - internal/transport/handlers/mcp: MCP tools и приведение ошибок к MCP.
 - web/src: слои app, pages, widgets, features, entities и shared.
-- `web/src/entities/component-catalog/ui`: статические чёрно-белые component previews, безопасная нормализация props по каталогу и общий диагностический fallback; подключение в palette выполняется в F03-T03.
+- `web/src/entities/component-catalog/ui`: статические чёрно-белые component previews, безопасная нормализация props по каталогу и общий диагностический fallback.
+- `web/src/widgets/component-palette`: поиск по каталогу и категории, отправка component ID в страницу. На текущем scaffold HomePage держит временный F02-shaped draft в памяти; чтение/автосохранение JSON документа должно быть подключено в F04-T01, полный canvas редактирования — в F04-T02.
 - migrations/sqlite и migrations/embed.go: версия схемы индекса.
 - deploy/deb, deploy/image и deploy/compose.yaml: выпускные артефакты Linux/Podman.
 
