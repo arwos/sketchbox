@@ -3,12 +3,15 @@ package documents
 import (
 	"context"
 	"database/sql"
+	"embed"
 	"errors"
 	"fmt"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -20,6 +23,9 @@ const (
 	indexSchemaVersion  = 1
 	indexQueryByteLimit = 4096
 )
+
+//go:embed migrations/*.sql
+var indexMigrations embed.FS
 
 var (
 	ErrIndexCorrupt       = errors.New("page index is corrupt")
@@ -326,27 +332,65 @@ func hasExpectedIndexSchema(database *sql.DB) (bool, error) {
 }
 
 func initializeIndexSchema(database *sql.DB) error {
-	transaction, err := database.Begin()
+	currentVersion, err := readIndexSchemaVersion(database)
 	if err != nil {
 		return err
 	}
-	defer transaction.Rollback()
-	if _, err := transaction.Exec(`
-		CREATE TABLE IF NOT EXISTS pages (
-			id TEXT NOT NULL PRIMARY KEY,
-			name TEXT NOT NULL,
-			name_key TEXT NOT NULL,
-			updated_at TEXT NOT NULL
-		)`); err != nil {
+	entries, err := indexMigrations.ReadDir("migrations")
+	if err != nil {
 		return err
 	}
-	if _, err := transaction.Exec(`CREATE INDEX IF NOT EXISTS idx_pages_name_key ON pages(name_key, id)`); err != nil {
-		return err
+	type migration struct {
+		version int
+		name    string
 	}
-	if _, err := transaction.Exec(fmt.Sprintf(`PRAGMA user_version = %d`, indexSchemaVersion)); err != nil {
-		return err
+	migrations := make([]migration, 0, len(entries))
+	for _, entry := range entries {
+		if entry.IsDir() || filepath.Ext(entry.Name()) != ".sql" {
+			continue
+		}
+		versionText, _, ok := strings.Cut(entry.Name(), "_")
+		if !ok {
+			return fmt.Errorf("invalid SQLite migration filename %q", entry.Name())
+		}
+		version, err := strconv.Atoi(versionText)
+		if err != nil || version < 1 {
+			return fmt.Errorf("invalid SQLite migration version in %q", entry.Name())
+		}
+		migrations = append(migrations, migration{version: version, name: entry.Name()})
 	}
-	return transaction.Commit()
+	sort.Slice(migrations, func(i, j int) bool { return migrations[i].version < migrations[j].version })
+	for position, migration := range migrations {
+		if position > 0 && migrations[position-1].version == migration.version {
+			return fmt.Errorf("duplicate SQLite migration version %d", migration.version)
+		}
+		if migration.version <= currentVersion {
+			continue
+		}
+		if migration.version != currentVersion+1 {
+			return fmt.Errorf("SQLite migration sequence is missing version %d", currentVersion+1)
+		}
+		contents, err := indexMigrations.ReadFile(filepath.ToSlash(filepath.Join("migrations", migration.name)))
+		if err != nil {
+			return fmt.Errorf("read SQLite migration %q: %w", migration.name, err)
+		}
+		transaction, err := database.Begin()
+		if err != nil {
+			return fmt.Errorf("begin SQLite migration %d: %w", migration.version, err)
+		}
+		if _, err := transaction.Exec(string(contents)); err != nil {
+			_ = transaction.Rollback()
+			return fmt.Errorf("apply SQLite migration %d: %w", migration.version, err)
+		}
+		if err := transaction.Commit(); err != nil {
+			return fmt.Errorf("commit SQLite migration %d: %w", migration.version, err)
+		}
+		currentVersion = migration.version
+	}
+	if currentVersion != indexSchemaVersion {
+		return fmt.Errorf("SQLite migrations ended at schema version %d; expected %d", currentVersion, indexSchemaVersion)
+	}
+	return nil
 }
 
 func rebuildPageIndex(database *sql.DB, pages []Page) error {

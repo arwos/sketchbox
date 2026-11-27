@@ -1,6 +1,6 @@
 # Sketchbox — архитектура и дорожная карта
 
-Дата согласования: 2026-11-27. Состояние: план согласован; F01–F03 реализованы, F04-T01–T04 и F05-T01–T04 готовы, F06 предстоит.
+Дата согласования: 2026-11-27. Состояние: план согласован; F01–F03 реализованы, F04-T01–T04 и F05-T01–T04 готовы, F06-T01 реализован, F06-T02–T04 предстоят.
 
 ## Назначение и границы
 
@@ -87,7 +87,7 @@ Sketchbox — локальный редактор статичных wireframe-�
 - config: безопасные конфигурационные примеры без секретов.
 - internal/app/sketch: прикладные сценарии документов и мутаций.
 - internal/services/documents: модель JSON-документа, файловое хранилище и репозиторий.
-- internal/services/pageindex: SQLite-индекс, миграции и восстановление из документов.
+- internal/services/documents/index.go и `internal/services/documents/migrations/*.sql`: SQLite-индекс, встроенные миграции и восстановление из JSON-документов.
 - internal/transport/handlers/api и websocket: API UI и WebSocket JSON-RPC.
 - internal/transport/handlers/mcp: MCP Streamable HTTP transport и инструменты чтения/изменения; F05-T01 регистрирует чтение, F05-T02 — создание страниц и атомарную мутацию дерева.
 - internal/services/componentcatalog: JSON snapshot каталога TypeScript, встроенный в Go-бинарник и общий для UI и MCP; содержит схему props и capability вложенности.
@@ -96,7 +96,6 @@ Sketchbox — локальный редактор статичных wireframe-�
 - `web/src/widgets/component-palette`: поиск по каталогу и категории, отправка или drag component ID в страницу. F04-T01 подключает `HomePage` к persistent JSON-документам через page entity API; F04-T02 реализует манипуляции над деревом и холстом.
 - `internal/app/sketch` координирует создание, список, загрузку и сохранение страниц через `internal/services/documents`. `internal/transport/handlers/api` предоставляет локальные page CRUD endpoints; `internal/deps` подключает их к HTTP-серверу.
 - `web/src/entities/page/model/tree.ts` владеет иммутабельными операциями дерева узлов. UI переносит целые поддеревья между корнем и разрешёнными контейнерами, сохраняя ID потомков.
-- migrations/sqlite и migrations/embed.go: версия схемы индекса.
 - deploy/deb, deploy/image и deploy/compose.yaml: выпускные артефакты Linux/Podman.
 
 Это целевые границы. При реализации проверять FSD и направление импортов, держать DTO рядом с транспортом и не передавать транспортные типы в persistence.
@@ -107,9 +106,9 @@ Sketchbox — локальный редактор статичных wireframe-�
 
 Опциональная UNIC-конфигурация находится по умолчанию в `os.UserConfigDir()/sketchbox/config.unic`; явный путь задаётся флагом `-config`. Конфигурация содержит порт (по умолчанию 8080) и `mcp_enabled` (по умолчанию `true`). MCP отключается значением `mcp_enabled false;`. Порт меняется в конфигурации, но listener всегда строит адрес на `127.0.0.1`; MCP дополнительно допускает только точные Origin локального UI `localhost` и `127.0.0.1` на этом порту.
 
-Команды и локальный runtime проверены на Linux. Поддержка команд Makefile и нативная сборка на macOS/Windows проверяются отдельно в F06.
+Команды и локальный runtime проверены на Linux. F06-T01 собирает бинарник нативно текущей ОС; сборка и запуск на macOS/Windows остаются непроверенными на текущем Linux-хосте.
 
-Для Linux планируются Debian-пакет с разрешённым github.com/osspkg/deb-builder и Podman-совместимые Containerfile/Compose. Для всех трёх систем планируются нативные бинарники. TLS не реализуется в Go-сервисе; в документации будет пример Nginx gateway, завершающего TLS при отдельной внешней публикации.
+Для Linux остаются Debian-пакет с разрешённым github.com/osspkg/deb-builder и Podman-совместимые Containerfile/Compose. Нативная сборка бинарника реализована для текущей целевой ОС; сборки и запуск на macOS/Windows требуют отдельной проверки на этих системах. TLS не реализуется в Go-сервисе; в документации будет пример Nginx gateway, завершающего TLS при отдельной внешней публикации.
 
 Release QA проверяет полный build с Vite-ресурсами, сборку .deb, контейнер и Compose, содержимое артефактов и отсутствие секретов. Это не доказывает запуск или поведение приложения. Запуск контейнера, установка пакета, миграция SQLite, запуск Go-сервиса и обновление прямой страницы UI проверяются отдельно в disposable-средах, когда соответствующие функции реализованы.
 

@@ -7,6 +7,7 @@
 - Go 1.26.11 или новее;
 - GNU Make;
 - Node.js и pnpm 12.18.0 (эта версия указана в `web/package.json`).
+- C toolchain для CGO и SQLite: development tools на Linux, Xcode Command Line Tools на macOS, GCC на Windows.
 
 Проверено на Linux с Go 1.26.11, GNU Make 4.4.1, Node.js 26.13.0 и pnpm 12.18.0. Сборка на macOS и Windows ещё не проверялась.
 
@@ -20,8 +21,8 @@ make run
 ```
 
 - `make frontend-build` устанавливает зависимости по lockfile и собирает Vite assets в `internal/webui/assets/dist`.
-- `make backend-build` собирает Go-программу в корень репозитория (`sketchbox` или `sketchbox.exe`). Если Vite assets ещё не собраны, бинарник отдаёт встроенную fallback-страницу.
-- `make build` сначала собирает frontend, затем backend; итоговый бинарник содержит UI и запускается без Node.js.
+- `make backend-build` собирает Go-программу нативно в корень репозитория (`sketchbox` или `sketchbox.exe`). Если Vite assets ещё не собраны, бинарник отдаёт встроенную fallback-страницу.
+- `make build` сначала собирает frontend, затем backend; итоговый бинарник содержит UI, каталог компонентов и SQLite-миграции и запускается без Node.js.
 - `make run` собирает frontend и запускает сервис из исходников в foreground. Остановка — `Ctrl+C`.
 
 После `make build` запустите `./sketchbox` (на Windows — `sketchbox.exe`) и откройте <http://127.0.0.1:8080>.

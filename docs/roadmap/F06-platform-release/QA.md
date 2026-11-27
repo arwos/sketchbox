@@ -14,4 +14,17 @@
 
 ## Команды и результаты
 
-Команды будут добавлены после реализации F06. На этапе планирования сборки и runtime-проверки не выполнялись.
+### F06-T01 — нативный бинарник и встроенные ресурсы
+
+- PASS `GOCACHE=/tmp/sketchbox-f06-t01-gocache make backend-build` — Go-бинарник собран нативно для Linux; `file sketchbox` подтвердил ELF x86-64.
+- PASS `go env CGO_ENABLED CC` — активны CGO и `gcc`.
+- PASS `strings sketchbox | rg -m 3 'CREATE TABLE pages|CREATE INDEX idx_pages_name_key|PRAGMA user_version = 1'` и `go tool nm sketchbox | rg 'indexMigrations'` — SQL migration присутствует в бинарнике.
+- PASS `strings sketchbox | rg -m 1 'assets/index-'` — ссылка на Vite production asset присутствует в бинарнике.
+- PASS `go vet ./...`.
+- PASS `pnpm --dir web run build` — TypeScript и production Vite assets собраны.
+- PASS `git diff --check`.
+- NOT RUN — запуск локального UI и проверка Node.js runtime-независимости; нативные сборки и запуск UI на macOS/Windows недоступны на этом Linux-хосте. Автоматические tests не запускались.
+
+### Оставшиеся проверки F06
+
+Сборка .deb, аудит payload, Podman image/Compose и runtime-сценарии будут записаны после выполнения F06-T02–T04.

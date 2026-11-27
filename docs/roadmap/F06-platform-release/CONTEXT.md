@@ -9,3 +9,9 @@
 - go-sqlite3 требует CGO и C toolchain. README: https://github.com/mattn/go-sqlite3#compilation. macOS использует установленный Xcode toolchain, Linux — development tools, Windows — GCC. Проверять нативно на каждой ОС; результат Linux-хоста не считать доказательством прохождения остальных.
 - Release artifact QA по app-prototyping: проверить полный build, .deb, container image и Compose; изучить payload/configuration на наличие binary, assets, migrations, safe examples и отсутствие секретов. Artifact checks не заменяют runtime checks.
 - Архитектуры и формат подписания бинарников/.deb не согласованы; зафиксировать их в F06 до публикации. Никаких ключей подписи или секретов в репозитории.
+
+## F06-T01 — нативная сборка и встроенные ресурсы
+
+- Корневой `make build` собирает frontend, затем вызывает нативный `go build ./cmd/sketchbox`; имя результата выбирает Go для целевой ОС (`sketchbox` на Unix-подобных системах и `sketchbox.exe` на Windows). CGO включается штатной конфигурацией Go и требует C toolchain целевой ОС для `go-sqlite3`.
+- Backend встраивает production Vite assets через `internal/webui/handler.go` и каталог компонентов через `internal/services/componentcatalog`; JSON-страница остаётся отдельным рабочим документом пользователя. SQLite schema v1 хранится в `internal/services/documents/migrations/001_pages.sql` и включается через `embed.FS`.
+- Проверена только Linux-сборка. Нативную сборку и запуск на macOS и Windows следует выполнить на соответствующих ОС до объявления полной release-матрицы; этот шаг не подтверждает их runtime-поведение.
