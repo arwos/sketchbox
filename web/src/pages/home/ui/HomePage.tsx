@@ -1019,7 +1019,7 @@ export function HomePage() {
               if (dragLeftTarget(event)) setRootDropActive(false);
             }}
             onDrop={handleCanvasDrop}
-            className={`min-h-80 w-full min-w-0 max-w-5xl border border-dashed bg-white p-4 sm:p-5 md:p-8 ${rootDropActive ? "border-neutral-950 ring-2 ring-neutral-300" : "border-neutral-400"}`}
+            className={`min-h-80 w-full min-w-0 border border-dashed bg-white p-4 sm:p-5 md:p-8 ${rootDropActive ? "border-neutral-950 ring-2 ring-neutral-300" : "border-neutral-400"}`}
           >
             {isPageLoading ? (
               <div className="grid min-h-64 place-items-center text-sm text-neutral-600" role="status">Загружаем страницу…</div>

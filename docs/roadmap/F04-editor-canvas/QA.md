@@ -54,3 +54,8 @@
 - PASS — code review общей геометрии: viewport контейнер является size query container с явными размерами пресета; `%` reflow использует ширину общего родителя, `vw/vh` пересчитываются от активного canvas container, Auto Layout остаётся общим для всех пресетов.
 - NOT RUN — браузерная проверка размеров 1440×900, 768×1024 и 390×844, прокрутки desktop/mobile canvas и визуального row/column/% reflow.
 - NOT RUN — автоматизированные тесты; в этой задаче они не добавлялись и не запускались.
+- UX-коррекция после пользовательского отчёта: убран max-width 1024 px у рамки холста. Она растягивается на всю центральную колонку; viewport сохраняет точные размеры preset, прокрутка нужна только когда preset шире доступного места.
+- PASS `pnpm --dir web run build` — TypeScript и production Vite build; создан asset `index-PZlnCjJB.js`.
+- PASS `GOCACHE=/tmp/sketchbox-canvas-gocache go build -o /tmp/sketchbox-canvas-build ./cmd/sketchbox` — backend собран со свежими embedded assets; команда завершилась кодом 0 с предупреждением о read-only GVM stat cache.
+- PASS `git diff --check`.
+- NOT RUN — браузерная проверка расширенного холста и фактического отсутствия горизонтальной прокрутки.
