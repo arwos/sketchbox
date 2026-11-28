@@ -23,11 +23,29 @@ var (
 
 // Definition describes a component and the properties accepted by the editor.
 type Definition struct {
-	ID              string     `json:"id"`
-	DisplayName     string     `json:"displayName"`
-	Category        string     `json:"category"`
-	AcceptsChildren bool       `json:"acceptsChildren"`
-	Properties      []Property `json:"properties"`
+	ID               string     `json:"id"`
+	DisplayName      string     `json:"displayName"`
+	Category         string     `json:"category"`
+	AcceptsChildren  bool       `json:"acceptsChildren"`
+	Properties       []Property `json:"properties"`
+	Slots            []Slot     `json:"slots"`
+	Groups           []Group    `json:"groups"`
+	DefaultSlot      string     `json:"defaultSlot"`
+	DefaultGroupType string     `json:"defaultGroupType"`
+	DefaultWidth     string     `json:"defaultWidth"`
+}
+
+// Slot describes an ordered destination for child nodes.
+type Slot struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+}
+
+// Group describes a repeatable structure with its own slots.
+type Group struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Slots []Slot `json:"slots"`
 }
 
 // Property describes one supported component property.
@@ -62,6 +80,11 @@ func Find(id string) (Definition, bool, error) {
 		return Definition{}, false, nil
 	}
 	definition.Properties = append([]Property(nil), definition.Properties...)
+	definition.Slots = append([]Slot(nil), definition.Slots...)
+	definition.Groups = append([]Group(nil), definition.Groups...)
+	for index := range definition.Groups {
+		definition.Groups[index].Slots = append([]Slot(nil), definition.Groups[index].Slots...)
+	}
 	for index := range definition.Properties {
 		property := &definition.Properties[index]
 		property.DefaultValue = append(json.RawMessage(nil), property.DefaultValue...)
@@ -76,6 +99,16 @@ func Find(id string) (Definition, bool, error) {
 		}
 	}
 	return definition, true, nil
+}
+
+// HasSlot reports whether a component definition exposes the named slot.
+func HasSlot(definition Definition, id string) bool {
+	for _, slot := range definition.Slots {
+		if slot.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 // DefaultProps returns a copy of a component's catalog defaults.

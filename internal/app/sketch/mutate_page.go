@@ -18,10 +18,13 @@ var ErrInvalidMutation = errors.New("invalid page mutation")
 type MutationKind string
 
 const (
-	MutationAdd    MutationKind = "add"
-	MutationUpdate MutationKind = "update"
-	MutationMove   MutationKind = "move"
-	MutationDelete MutationKind = "delete"
+	MutationAdd         MutationKind = "add"
+	MutationUpdate      MutationKind = "update"
+	MutationMove        MutationKind = "move"
+	MutationDelete      MutationKind = "delete"
+	MutationGroupAdd    MutationKind = "group-add"
+	MutationGroupDelete MutationKind = "group-delete"
+	MutationGroupMove   MutationKind = "group-move"
 )
 
 // PageMutation describes one atomic tree operation.
@@ -30,6 +33,9 @@ type PageMutation struct {
 	NodeID        string
 	ComponentType string
 	ParentID      string
+	SlotID        string
+	GroupType     string
+	GroupID       string
 	Index         *int
 	Props         map[string]json.RawMessage
 	Layout        *documents.Layout
@@ -88,6 +94,12 @@ func applyMutation(page *documents.Page, mutation PageMutation) error {
 		return moveNode(page, mutation)
 	case MutationDelete:
 		return deleteNode(page, mutation.NodeID)
+	case MutationGroupAdd:
+		return addGroup(page, mutation)
+	case MutationGroupDelete:
+		return deleteGroup(page, mutation)
+	case MutationGroupMove:
+		return moveGroup(page, mutation)
 	default:
 		return fmt.Errorf("unsupported operation %q", mutation.Kind)
 	}
@@ -99,12 +111,15 @@ func validateMutationShape(mutation PageMutation) error {
 		if mutation.NodeID == "" || mutation.ComponentType == "" {
 			return errors.New("add requires nodeId and componentType")
 		}
+		if mutation.ParentID == "" && (mutation.SlotID != "" || mutation.GroupType != "" || mutation.GroupID != "") {
+			return errors.New("root add cannot set slot or group placement")
+		}
 	case MutationUpdate:
 		if mutation.NodeID == "" {
 			return errors.New("update requires nodeId")
 		}
-		if mutation.ComponentType != "" || mutation.ParentID != "" || mutation.Index != nil {
-			return errors.New("update does not accept componentType, parentId, or index")
+		if mutation.ComponentType != "" || mutation.ParentID != "" || mutation.SlotID != "" || mutation.GroupType != "" || mutation.GroupID != "" || mutation.Index != nil {
+			return errors.New("update does not accept componentType, parent, slot, group, or index")
 		}
 		if len(mutation.Props) == 0 && mutation.Layout == nil {
 			return errors.New("update requires properties or layout")
@@ -114,14 +129,31 @@ func validateMutationShape(mutation PageMutation) error {
 			return errors.New("move requires nodeId")
 		}
 		if mutation.ComponentType != "" || len(mutation.Props) > 0 || mutation.Layout != nil {
-			return errors.New("move accepts only nodeId, parentId, and index")
+			return errors.New("move accepts only nodeId, parent, slot, group, and index")
 		}
 	case MutationDelete:
 		if mutation.NodeID == "" {
 			return errors.New("delete requires nodeId")
 		}
-		if mutation.ComponentType != "" || mutation.ParentID != "" || mutation.Index != nil || len(mutation.Props) > 0 || mutation.Layout != nil {
+		if mutation.ComponentType != "" || mutation.ParentID != "" || mutation.SlotID != "" || mutation.GroupType != "" || mutation.GroupID != "" || mutation.Index != nil || len(mutation.Props) > 0 || mutation.Layout != nil {
 			return errors.New("delete accepts only nodeId")
+		}
+	case MutationGroupAdd:
+		if mutation.NodeID == "" || mutation.GroupType == "" || mutation.GroupID == "" {
+			return errors.New("group-add requires parent nodeId, groupType, and groupId")
+		}
+		if mutation.ComponentType != "" || mutation.ParentID != "" || mutation.SlotID != "" || len(mutation.Props) > 0 || mutation.Layout != nil {
+			return errors.New("group-add does not accept component, parent, slot, properties, or layout")
+		}
+	case MutationGroupDelete, MutationGroupMove:
+		if mutation.NodeID == "" || mutation.GroupType == "" || mutation.GroupID == "" {
+			return fmt.Errorf("%s requires parent nodeId, groupType, and groupId", mutation.Kind)
+		}
+		if mutation.ComponentType != "" || mutation.ParentID != "" || mutation.SlotID != "" || len(mutation.Props) > 0 || mutation.Layout != nil {
+			return fmt.Errorf("%s does not accept component, parent, slot, properties, or layout", mutation.Kind)
+		}
+		if mutation.Kind == MutationGroupDelete && mutation.Index != nil {
+			return errors.New("group-delete does not accept index")
 		}
 	default:
 		return fmt.Errorf("unsupported operation %q", mutation.Kind)
@@ -144,21 +176,23 @@ func addNode(page *documents.Page, mutation PageMutation) error {
 		ID:       mutation.NodeID,
 		Type:     mutation.ComponentType,
 		Props:    props,
-		Layout:   documents.Layout{},
 		Children: []documents.Node{},
 	}
 	if mutation.Layout != nil {
 		node.Layout = *mutation.Layout
 	}
-	parent, siblings, err := insertionTarget(page, mutation.ParentID)
+	completeContainerLayout(&node)
+	_, siblings, placement, err := insertionTarget(page, mutation.ParentID, mutation.SlotID, mutation.GroupType, mutation.GroupID)
 	if err != nil {
 		return err
 	}
+	node.Slot = placement.slotID
+	node.GroupType = placement.groupType
+	node.GroupID = placement.groupID
 	position, err := insertionIndex(mutation.Index, len(*siblings))
 	if err != nil {
 		return err
 	}
-	prepareNodeForParent(&node, parentLayout(parent), position)
 	insertNode(siblings, position, node)
 	return nil
 }
@@ -179,15 +213,7 @@ func updateNode(page *documents.Page, mutation PageMutation) error {
 	if mutation.Layout != nil {
 		location.node.Layout = *mutation.Layout
 	}
-	prepareNodeForParent(location.node, parentLayout(location.parent), location.index)
-	if location.node.Layout.AutoLayout {
-		completeAutoLayout(&location.node.Layout)
-	}
-	if mutation.Layout != nil {
-		for index := range location.node.Children {
-			prepareNodeForParent(&location.node.Children[index], &location.node.Layout, index)
-		}
-	}
+	completeContainerLayout(location.node)
 	return nil
 }
 
@@ -204,7 +230,7 @@ func moveNode(page *documents.Page, mutation PageMutation) error {
 	}
 	moved := *source.node
 	*source.siblings = append((*source.siblings)[:source.index], (*source.siblings)[source.index+1:]...)
-	parent, siblings, err := insertionTarget(page, mutation.ParentID)
+	_, siblings, placement, err := insertionTarget(page, mutation.ParentID, mutation.SlotID, mutation.GroupType, mutation.GroupID)
 	if err != nil {
 		return err
 	}
@@ -212,13 +238,13 @@ func moveNode(page *documents.Page, mutation PageMutation) error {
 	if err != nil {
 		return err
 	}
-	if source.parent != nil && source.parent.ID == mutation.ParentID && source.index == position {
+	sameParent := (source.parent == nil && mutation.ParentID == "") || (source.parent != nil && source.parent.ID == mutation.ParentID)
+	if sameParent && source.index == position && moved.Slot == placement.slotID && moved.GroupType == placement.groupType && moved.GroupID == placement.groupID {
 		return errors.New("node is already at the requested location")
 	}
-	if source.parent == nil && mutation.ParentID == "" && source.index == position {
-		return errors.New("node is already at the requested location")
-	}
-	prepareNodeForParent(&moved, parentLayout(parent), position)
+	moved.Slot = placement.slotID
+	moved.GroupType = placement.groupType
+	moved.GroupID = placement.groupID
 	insertNode(siblings, position, moved)
 	return nil
 }
@@ -230,6 +256,104 @@ func deleteNode(page *documents.Page, nodeID string) error {
 	}
 	*location.siblings = append((*location.siblings)[:location.index], (*location.siblings)[location.index+1:]...)
 	return nil
+}
+
+func addGroup(page *documents.Page, mutation PageMutation) error {
+	parent := findNode(&page.Nodes, mutation.NodeID, nil)
+	if parent == nil {
+		return fmt.Errorf("parent node %q was not found", mutation.NodeID)
+	}
+	definition, ok, err := componentcatalog.Find(parent.node.Type)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return fmt.Errorf("%w %q", componentcatalog.ErrUnknownComponent, parent.node.Type)
+	}
+	if !hasGroupType(definition, mutation.GroupType) {
+		return fmt.Errorf("component %q has no repeatable group %q", parent.node.Type, mutation.GroupType)
+	}
+	if parent.node.Groups == nil {
+		parent.node.Groups = make(map[string][]documents.NodeGroup)
+	}
+	groups := parent.node.Groups[mutation.GroupType]
+	for _, existing := range groups {
+		if existing.ID == mutation.GroupID {
+			return fmt.Errorf("group %q already exists in %q", mutation.GroupID, mutation.GroupType)
+		}
+	}
+	index, err := insertionIndex(mutation.Index, len(groups))
+	if err != nil {
+		return err
+	}
+	groups = append(groups, documents.NodeGroup{})
+	copy(groups[index+1:], groups[index:])
+	groups[index] = documents.NodeGroup{ID: mutation.GroupID}
+	parent.node.Groups[mutation.GroupType] = groups
+	return nil
+}
+
+func deleteGroup(page *documents.Page, mutation PageMutation) error {
+	parent := findNode(&page.Nodes, mutation.NodeID, nil)
+	if parent == nil {
+		return fmt.Errorf("parent node %q was not found", mutation.NodeID)
+	}
+	groups, exists := parent.node.Groups[mutation.GroupType]
+	if !exists {
+		return fmt.Errorf("group type %q was not found", mutation.GroupType)
+	}
+	index := findGroupIndex(groups, mutation.GroupID)
+	if index < 0 {
+		return fmt.Errorf("group %q was not found", mutation.GroupID)
+	}
+	parent.node.Groups[mutation.GroupType] = append(groups[:index], groups[index+1:]...)
+	children := parent.node.Children[:0]
+	for _, child := range parent.node.Children {
+		if child.GroupType == mutation.GroupType && child.GroupID == mutation.GroupID {
+			continue
+		}
+		children = append(children, child)
+	}
+	parent.node.Children = children
+	if len(parent.node.Groups[mutation.GroupType]) == 0 {
+		delete(parent.node.Groups, mutation.GroupType)
+	}
+	return nil
+}
+
+func moveGroup(page *documents.Page, mutation PageMutation) error {
+	parent := findNode(&page.Nodes, mutation.NodeID, nil)
+	if parent == nil {
+		return fmt.Errorf("parent node %q was not found", mutation.NodeID)
+	}
+	groups := parent.node.Groups[mutation.GroupType]
+	from := findGroupIndex(groups, mutation.GroupID)
+	if from < 0 {
+		return fmt.Errorf("group %q was not found", mutation.GroupID)
+	}
+	group := groups[from]
+	groups = append(groups[:from], groups[from+1:]...)
+	to, err := insertionIndex(mutation.Index, len(groups))
+	if err != nil {
+		return err
+	}
+	if from == to {
+		return errors.New("group is already at the requested location")
+	}
+	groups = append(groups, documents.NodeGroup{})
+	copy(groups[to+1:], groups[to:])
+	groups[to] = group
+	parent.node.Groups[mutation.GroupType] = groups
+	return nil
+}
+
+func findGroupIndex(groups []documents.NodeGroup, groupID string) int {
+	for index, group := range groups {
+		if group.ID == groupID {
+			return index
+		}
+	}
+	return -1
 }
 
 type nodeLocation struct {
@@ -261,25 +385,69 @@ func containsNode(node documents.Node, id string) bool {
 	return false
 }
 
-func insertionTarget(page *documents.Page, parentID string) (*documents.Node, *[]documents.Node, error) {
+type nodePlacement struct {
+	slotID    string
+	groupType string
+	groupID   string
+}
+
+func insertionTarget(page *documents.Page, parentID, slotID, groupType, groupID string) (*documents.Node, *[]documents.Node, nodePlacement, error) {
 	if parentID == "" {
-		return nil, &page.Nodes, nil
+		if slotID != "" || groupType != "" || groupID != "" {
+			return nil, nil, nodePlacement{}, errors.New("root placement cannot specify slot or group")
+		}
+		return nil, &page.Nodes, nodePlacement{}, nil
 	}
 	parent := findNode(&page.Nodes, parentID, nil)
 	if parent == nil {
-		return nil, nil, fmt.Errorf("parent node %q was not found", parentID)
+		return nil, nil, nodePlacement{}, fmt.Errorf("parent node %q was not found", parentID)
 	}
 	definition, ok, err := componentcatalog.Find(parent.node.Type)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nodePlacement{}, err
 	}
 	if !ok {
-		return nil, nil, fmt.Errorf("%w %q", componentcatalog.ErrUnknownComponent, parent.node.Type)
+		return nil, nil, nodePlacement{}, fmt.Errorf("%w %q", componentcatalog.ErrUnknownComponent, parent.node.Type)
 	}
-	if !definition.AcceptsChildren {
-		return nil, nil, fmt.Errorf("component %q does not accept children", parent.node.Type)
+	if groupType == "" && groupID == "" {
+		if !hasSlot(definition.Slots, slotID) {
+			return nil, nil, nodePlacement{}, fmt.Errorf("component %q has no slot %q", parent.node.Type, slotID)
+		}
+	} else {
+		if groupType == "" || groupID == "" {
+			return nil, nil, nodePlacement{}, errors.New("groupType and groupId must be provided together")
+		}
+		groupDefinition := findGroup(definition.Groups, groupType)
+		if groupDefinition == nil || !hasSlot(groupDefinition.Slots, slotID) {
+			return nil, nil, nodePlacement{}, fmt.Errorf("component %q group %q has no slot %q", parent.node.Type, groupType, slotID)
+		}
+		if findGroupIndex(parent.node.Groups[groupType], groupID) < 0 {
+			return nil, nil, nodePlacement{}, fmt.Errorf("group %q of type %q was not found", groupID, groupType)
+		}
 	}
-	return parent.node, &parent.node.Children, nil
+	return parent.node, &parent.node.Children, nodePlacement{slotID: slotID, groupType: groupType, groupID: groupID}, nil
+}
+
+func hasSlot(slots []componentcatalog.Slot, slotID string) bool {
+	for _, slot := range slots {
+		if slot.ID == slotID {
+			return true
+		}
+	}
+	return false
+}
+
+func findGroup(groups []componentcatalog.Group, groupType string) *componentcatalog.Group {
+	for index := range groups {
+		if groups[index].ID == groupType {
+			return &groups[index]
+		}
+	}
+	return nil
+}
+
+func hasGroupType(definition componentcatalog.Definition, groupType string) bool {
+	return findGroup(definition.Groups, groupType) != nil
 }
 
 func insertionIndex(requested *int, length int) (int, error) {
@@ -298,59 +466,28 @@ func insertNode(nodes *[]documents.Node, index int, node documents.Node) {
 	(*nodes)[index] = node
 }
 
-func parentLayout(parent *documents.Node) *documents.Layout {
-	if parent == nil {
-		return nil
+func completeContainerLayout(node *documents.Node) {
+	if node.Type != "flex" && node.Type != "grid" {
+		return
 	}
-	return &parent.Layout
-}
-
-func prepareNodeForParent(node *documents.Node, parentLayout *documents.Layout, index int) {
-	if parentLayout != nil && parentLayout.AutoLayout {
-		clearPosition(&node.Layout)
-	} else {
-		if node.Layout.X == nil {
-			node.Layout.X = &documents.Dimension{Value: 0, Unit: documents.UnitPercent}
-		}
-		if node.Layout.Y == nil {
-			node.Layout.Y = &documents.Dimension{Value: float64(index * 12), Unit: documents.UnitEM}
-		}
-		if node.Layout.Width == nil {
-			node.Layout.Width = &documents.Dimension{Value: 100, Unit: documents.UnitPercent}
-		}
-		if node.Layout.Height == nil {
-			node.Layout.Height = &documents.Dimension{Value: 10, Unit: documents.UnitEM}
-		}
+	if node.Type == "flex" && node.Layout.Direction == "" {
+		node.Layout.Direction = documents.FlowColumn
 	}
-	if node.Layout.AutoLayout {
-		completeAutoLayout(&node.Layout)
+	if node.Layout.Gap == nil {
+		node.Layout.Gap = &documents.Dimension{Value: 1, Unit: documents.UnitEM}
 	}
-}
-
-func completeAutoLayout(layout *documents.Layout) {
-	if layout.Direction == "" {
-		layout.Direction = documents.FlowColumn
-	}
-	if layout.Gap == nil {
-		layout.Gap = &documents.Dimension{Value: 1, Unit: documents.UnitEM}
-	}
-	if layout.Padding == nil {
-		layout.Padding = &documents.Insets{
+	if node.Layout.Padding == nil {
+		node.Layout.Padding = &documents.Insets{
 			Top:    documents.Dimension{Value: 1, Unit: documents.UnitEM},
 			Right:  documents.Dimension{Value: 1, Unit: documents.UnitEM},
 			Bottom: documents.Dimension{Value: 1, Unit: documents.UnitEM},
 			Left:   documents.Dimension{Value: 1, Unit: documents.UnitEM},
 		}
 	}
-	if layout.AlignItems == "" {
-		layout.AlignItems = documents.AlignStretch
+	if node.Layout.AlignItems == "" {
+		node.Layout.AlignItems = documents.AlignStretch
 	}
-	if layout.JustifyContent == "" {
-		layout.JustifyContent = documents.JustifyStart
+	if node.Layout.JustifyContent == "" {
+		node.Layout.JustifyContent = documents.JustifyStart
 	}
-}
-
-func clearPosition(layout *documents.Layout) {
-	layout.X = nil
-	layout.Y = nil
 }

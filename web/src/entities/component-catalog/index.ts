@@ -10,8 +10,10 @@ export type {
   ComponentCategory,
   ComponentCategoryID,
   ComponentDefinition,
+  ComponentGroupDefinition,
   ComponentProperty,
   ComponentPropertyValue,
+  ComponentSlotDefinition,
 } from "./model/catalog";
 export { WireframePreview } from "./ui/WireframePreview";
 export type { WireframePreviewProps } from "./ui/WireframePreview";

@@ -1,4 +1,5 @@
 export type ComponentCategoryID =
+  | "layout-blocks"
   | "actions"
   | "data-display"
   | "feedback"
@@ -46,6 +47,22 @@ export interface ComponentDefinition {
   category: ComponentCategoryID;
   acceptsChildren: boolean;
   properties: readonly ComponentProperty[];
+  slots: readonly ComponentSlotDefinition[];
+  groups: readonly ComponentGroupDefinition[];
+  defaultSlot: string;
+  defaultGroupType: string;
+  defaultWidth: "fill" | "fit";
+}
+
+export interface ComponentSlotDefinition {
+  id: string;
+  label: string;
+}
+
+export interface ComponentGroupDefinition {
+  id: string;
+  label: string;
+  slots: readonly ComponentSlotDefinition[];
 }
 
 export interface ComponentCategory {
@@ -98,13 +115,14 @@ const boolean = (key: string, label: string, defaultValue: boolean): ComponentPr
 });
 
 export const componentCatalogSnapshot = {
-  version: 1,
+  version: 2,
   source: "https://ui.shadcn.com/docs/components",
   capturedAt: "2026-11-27",
   scope: "All Components section; AI Elements patterns, blocks, and community registry items are excluded.",
 } as const;
 
 export const componentCategories: readonly ComponentCategory[] = [
+  { id: "layout-blocks", displayName: "Layout Blocks" },
   { id: "actions", displayName: "Actions" },
   { id: "data-display", displayName: "Data Display" },
   { id: "feedback", displayName: "Feedback" },
@@ -115,7 +133,7 @@ export const componentCategories: readonly ComponentCategory[] = [
   { id: "text-media", displayName: "Text & Media" },
 ];
 
-const catalogDefinitions: readonly Omit<ComponentDefinition, "acceptsChildren">[] = [
+const catalogDefinitions: readonly Omit<ComponentDefinition, "acceptsChildren" | "slots" | "groups" | "defaultSlot" | "defaultGroupType" | "defaultWidth">[] = [
   {
     id: "accordion",
     displayName: "Accordion",
@@ -373,6 +391,18 @@ const catalogDefinitions: readonly Omit<ComponentDefinition, "acceptsChildren">[
       text("errorText", "Error message", "Please enter a valid email."),
       boolean("required", "Required", false),
     ],
+  },
+  {
+    id: "flex",
+    displayName: "Flex",
+    category: "layout-blocks",
+    properties: [],
+  },
+  {
+    id: "grid",
+    displayName: "Grid",
+    category: "layout-blocks",
+    properties: [number("columns", "Columns", 2, 1, 12)],
   },
   {
     id: "hover-card",
@@ -690,36 +720,170 @@ const catalogDefinitions: readonly Omit<ComponentDefinition, "acceptsChildren">[
   },
 ];
 
-const additionalContainerTypeIDs: ReadonlySet<string> = new Set([
-  "alert-dialog",
-  "button-group",
-  "command",
-  "context-menu",
-  "dialog",
-  "drawer",
-  "dropdown-menu",
-  "field",
-  "hover-card",
-  "input-group",
-  "menubar",
-  "message-scroller",
-  "navigation-menu",
-  "popover",
-  "radio-group",
-  "select",
-  "sheet",
-  "sidebar",
-  "table",
-  "tabs",
-  "toggle-group",
-  "tooltip",
+const slot = (id: string, label: string): ComponentSlotDefinition => ({ id, label });
+const group = (id: string, label: string, ...groupSlots: ComponentSlotDefinition[]): ComponentGroupDefinition => ({
+  id,
+  label,
+  slots: groupSlots,
+});
+
+const composition: Readonly<Record<string, { slots?: readonly ComponentSlotDefinition[]; groups?: readonly ComponentGroupDefinition[] }>> = {
+  accordion: { groups: [group("items", "Элементы", slot("trigger", "Заголовок"), slot("content", "Содержимое"))] },
+  alert: { slots: [slot("title", "Заголовок"), slot("description", "Описание")] },
+  "alert-dialog": { slots: [slot("trigger", "Триггер"), slot("title", "Заголовок"), slot("description", "Описание"), slot("actions", "Действия")] },
+  "aspect-ratio": { slots: [slot("content", "Содержимое")] },
+  breadcrumb: { groups: [group("items", "Элементы", slot("content", "Содержимое"))] },
+  "button-group": { slots: [slot("children", "Кнопки")] },
+  card: { slots: [slot("header", "Заголовок"), slot("content", "Содержимое"), slot("footer", "Подвал")] },
+  carousel: { slots: [slot("controls", "Управление")], groups: [group("slides", "Слайды", slot("content", "Содержимое"))] },
+  collapsible: { slots: [slot("trigger", "Триггер"), slot("content", "Содержимое")] },
+  command: { slots: [slot("input", "Поиск"), slot("empty", "Пустое состояние"), slot("footer", "Подвал")], groups: [group("items", "Результаты", slot("content", "Результат"))] },
+  combobox: { slots: [slot("label", "Метка"), slot("trigger", "Поле выбора")], groups: [group("options", "Варианты", slot("content", "Вариант"))] },
+  "context-menu": { slots: [slot("trigger", "Триггер")], groups: [group("items", "Пункты меню", slot("content", "Пункт"))] },
+  "data-table": { slots: [slot("toolbar", "Панель действий"), slot("table", "Таблица"), slot("pagination", "Пагинация")] },
+  "date-picker": { slots: [slot("trigger", "Триггер"), slot("calendar", "Календарь")] },
+  dialog: { slots: [slot("trigger", "Триггер"), slot("header", "Заголовок"), slot("content", "Содержимое"), slot("footer", "Действия")] },
+  direction: { slots: [slot("content", "Содержимое")] },
+  drawer: { slots: [slot("trigger", "Триггер"), slot("header", "Заголовок"), slot("content", "Содержимое"), slot("footer", "Действия")] },
+  "dropdown-menu": { slots: [slot("trigger", "Триггер")], groups: [group("items", "Пункты меню", slot("content", "Пункт"))] },
+  empty: { slots: [slot("icon", "Иконка"), slot("content", "Содержимое"), slot("action", "Действие")] },
+  field: { slots: [slot("label", "Метка"), slot("control", "Поле"), slot("description", "Описание"), slot("message", "Сообщение")] },
+  flex: { slots: [slot("children", "Элементы")] },
+  grid: { slots: [slot("children", "Ячейки")] },
+  "hover-card": { slots: [slot("trigger", "Триггер"), slot("content", "Содержимое")] },
+  "input-group": { slots: [slot("prefix", "Префикс"), slot("control", "Поле"), slot("suffix", "Суффикс")] },
+  "input-otp": { slots: [slot("separator", "Разделитель")], groups: [group("slots", "Ячейки кода", slot("content", "Ячейка"))] },
+  item: { slots: [slot("leading", "Начало"), slot("content", "Содержимое"), slot("trailing", "Конец")] },
+  menubar: { groups: [group("menus", "Меню", slot("trigger", "Триггер"), slot("items", "Пункты"))] },
+  "message-scroller": { groups: [group("messages", "Сообщения", slot("content", "Сообщение"))] },
+  "navigation-menu": { groups: [group("items", "Пункты навигации", slot("trigger", "Триггер"), slot("content", "Содержимое"))] },
+  pagination: { groups: [group("pages", "Страницы", slot("content", "Номер страницы"))] },
+  popover: { slots: [slot("trigger", "Триггер"), slot("content", "Содержимое")] },
+  questionnaire: { slots: [slot("question", "Вопрос")], groups: [group("options", "Варианты", slot("control", "Выбор"), slot("label", "Метка"))] },
+  "radio-group": { slots: [slot("label", "Заголовок")], groups: [group("options", "Варианты", slot("control", "Вариант"), slot("label", "Метка"))] },
+  resizable: { groups: [group("panels", "Панели", slot("content", "Содержимое"))] },
+  "scroll-area": { slots: [slot("content", "Содержимое")] },
+  select: { slots: [slot("trigger", "Триггер")], groups: [group("options", "Варианты", slot("content", "Вариант"))] },
+  sheet: { slots: [slot("trigger", "Триггер"), slot("header", "Заголовок"), slot("content", "Содержимое"), slot("footer", "Действия")] },
+  sidebar: { slots: [slot("header", "Заголовок"), slot("content", "Содержимое"), slot("footer", "Подвал")] },
+  table: { slots: [slot("caption", "Подпись")], groups: [group("headers", "Заголовки", slot("cells", "Ячейки")), group("rows", "Строки", slot("cells", "Ячейки")), group("footers", "Итоги", slot("cells", "Ячейки"))] },
+  tabs: { groups: [group("tabs", "Вкладки", slot("trigger", "Вкладка"), slot("content", "Содержимое"))] },
+  "toggle-group": { groups: [group("items", "Варианты", slot("content", "Вариант"))] },
+  toast: { slots: [slot("title", "Заголовок"), slot("description", "Описание"), slot("action", "Действие")] },
+  tooltip: { slots: [slot("trigger", "Триггер"), slot("content", "Подсказка")] },
+  trace: { slots: [slot("header", "Заголовок")], groups: [group("steps", "Шаги", slot("content", "Шаг"))] },
+};
+
+const composedContentProperties: Readonly<Record<string, readonly string[]>> = {
+  accordion: ["itemCount"],
+  "alert-dialog": ["title", "description", "actionLabel", "cancelLabel"],
+  alert: ["title", "description"],
+  breadcrumb: ["itemCount", "currentLabel"],
+  "button-group": ["itemCount"],
+  card: ["title", "description", "showFooter"],
+  carousel: ["itemCount"],
+  collapsible: ["title", "content"],
+  combobox: ["label"],
+  command: ["itemCount"],
+  "context-menu": ["triggerLabel", "itemCount"],
+  "data-table": ["rowCount", "columnCount"],
+  "date-picker": ["label"],
+  dialog: ["title", "description"],
+  drawer: ["title", "description"],
+  "dropdown-menu": ["triggerLabel", "itemCount"],
+  empty: ["title", "description", "actionLabel"],
+  field: ["label", "description", "errorText"],
+  "hover-card": ["triggerLabel", "title", "description"],
+  "input-group": ["placeholder", "prefix", "suffix"],
+  "input-otp": ["length", "value"],
+  item: ["title", "description"],
+  menubar: ["itemCount"],
+  "message-scroller": ["messageCount"],
+  "navigation-menu": ["itemCount"],
+  pagination: ["itemCount"],
+  popover: ["triggerLabel", "title"],
+  questionnaire: ["question", "optionCount"],
+  "radio-group": ["label", "optionCount"],
+  resizable: ["panelCount"],
+  "scroll-area": ["contentLines"],
+  select: ["label"],
+  sheet: ["title", "description"],
+  sidebar: ["title", "itemCount"],
+  table: ["caption", "rowCount", "columnCount"],
+  tabs: ["tabCount"],
+  "toggle-group": ["itemCount"],
+  tooltip: ["triggerLabel", "content"],
+  trace: ["title", "stepCount"],
+};
+
+const compositionDefaults: Readonly<Record<string, { slot?: string; groupType?: string }>> = {
+  accordion: { slot: "content", groupType: "items" },
+  alert: { slot: "description" },
+  "alert-dialog": { slot: "description" },
+  breadcrumb: { slot: "content", groupType: "items" },
+  carousel: { slot: "content", groupType: "slides" },
+  command: { slot: "content", groupType: "items" },
+  "context-menu": { slot: "content", groupType: "items" },
+  "data-table": { slot: "table" },
+  "date-picker": { slot: "calendar" },
+  dialog: { slot: "content" },
+  drawer: { slot: "content" },
+  "dropdown-menu": { slot: "content", groupType: "items" },
+  field: { slot: "control" },
+  "hover-card": { slot: "content" },
+  "input-group": { slot: "control" },
+  "input-otp": { slot: "content", groupType: "slots" },
+  combobox: { slot: "content", groupType: "options" },
+  menubar: { slot: "items", groupType: "menus" },
+  "message-scroller": { slot: "content", groupType: "messages" },
+  "navigation-menu": { slot: "content", groupType: "items" },
+  pagination: { slot: "content", groupType: "pages" },
+  "radio-group": { slot: "label", groupType: "options" },
+  questionnaire: { slot: "label", groupType: "options" },
+  popover: { slot: "content" },
+  resizable: { slot: "content", groupType: "panels" },
+  select: { slot: "content", groupType: "options" },
+  table: { slot: "cells", groupType: "rows" },
+  tabs: { slot: "content", groupType: "tabs" },
+  toast: { slot: "description" },
+  "toggle-group": { slot: "content", groupType: "items" },
+  tooltip: { slot: "content" },
+  trace: { slot: "content", groupType: "steps" },
+};
+
+const fitWidthComponents = new Set([
+  "avatar",
+  "badge",
+  "button",
+  "kbd",
+  "spinner",
+  "toggle",
 ]);
 
-export const componentCatalog: readonly ComponentDefinition[] = catalogDefinitions.map((definition) => ({
-  ...definition,
-  acceptsChildren:
-    (definition.category === "layout" && definition.id !== "separator") || additionalContainerTypeIDs.has(definition.id),
-}));
+export const componentCatalog: readonly ComponentDefinition[] = catalogDefinitions.map((definition) => {
+  const componentComposition = composition[definition.id];
+  const slots = componentComposition?.slots ?? [];
+  const groups = componentComposition?.groups ?? [];
+  const defaults = compositionDefaults[definition.id];
+  const defaultSlot = defaults?.slot
+    ?? slots.find((candidate) => candidate.id === "content")?.id
+    ?? slots.find((candidate) => candidate.id === "children")?.id
+    ?? slots[0]?.id
+    ?? groups[0]?.slots[0]?.id
+    ?? "";
+  const defaultGroupType = defaults?.groupType ?? (slots.length === 0 && groups.length > 0 ? groups[0]?.id ?? "" : "");
+  const excludedProperties = new Set(composedContentProperties[definition.id] ?? []);
+  return {
+    ...definition,
+    properties: definition.properties.filter((property) => !excludedProperties.has(property.key)),
+    slots,
+    groups,
+    acceptsChildren: slots.length > 0 || groups.length > 0,
+    defaultSlot,
+    defaultGroupType,
+    defaultWidth: fitWidthComponents.has(definition.id) ? "fit" : "fill",
+  };
+});
 
 export function getComponentDefinition(id: string): ComponentDefinition | undefined {
   return componentCatalog.find((component) => component.id === id);

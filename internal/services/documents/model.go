@@ -13,10 +13,11 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/arwos/sketchbox/internal/services/componentcatalog"
 	"go.osspkg.com/validate"
 )
 
-const CurrentSchemaVersion = 1
+const CurrentSchemaVersion = 2
 
 var (
 	ErrMissingSchemaVersion = errors.New("document is missing schemaVersion")
@@ -34,7 +35,7 @@ func (e *UnsupportedSchemaVersionError) Error() string {
 	return fmt.Sprintf("unsupported schema version %d (supported version: %d)", e.Received, e.Supported)
 }
 
-// Page is the persisted, versioned source document for a wireframe page.
+// Page is the persisted, versioned source document for a composed page sketch.
 type Page struct {
 	SchemaVersion int       `json:"schemaVersion"`
 	ID            string    `json:"id"`
@@ -43,16 +44,27 @@ type Page struct {
 	UpdatedAt     time.Time `json:"updatedAt"`
 	Revision      uint64    `json:"revision"`
 	Nodes         []Node    `json:"nodes"`
+	migrated      bool
 }
 
 // Node is a component instance in the page tree. Component types are kept as
 // strings so documents remain readable when the available catalog changes.
 type Node struct {
-	ID       string                     `json:"id"`
-	Type     string                     `json:"type"`
-	Props    map[string]json.RawMessage `json:"props,omitempty"`
-	Layout   Layout                     `json:"layout"`
-	Children []Node                     `json:"children"`
+	ID          string                     `json:"id"`
+	Type        string                     `json:"type"`
+	Props       map[string]json.RawMessage `json:"props,omitempty"`
+	LegacyProps map[string]json.RawMessage `json:"legacyProps,omitempty"`
+	Layout      Layout                     `json:"layout"`
+	Slot        string                     `json:"slot,omitempty"`
+	GroupType   string                     `json:"groupType,omitempty"`
+	GroupID     string                     `json:"groupId,omitempty"`
+	Groups      map[string][]NodeGroup     `json:"groups,omitempty"`
+	Children    []Node                     `json:"children"`
+}
+
+// NodeGroup is one instance of a repeatable component composition group.
+type NodeGroup struct {
+	ID string `json:"id"`
 }
 
 // DimensionUnit is relative to the node's parent, its font, or the active
@@ -105,15 +117,10 @@ type Insets struct {
 	Left   Dimension `json:"left"`
 }
 
-// Layout describes the node's size and how this node arranges its children.
-// X/Y locate this node in its parent when that parent uses free positioning.
-// AutoLayout selects row/column flow for this node's children.
+// Layout describes explicit size overrides and Flex/Grid spacing.
 type Layout struct {
 	Width          *Dimension     `json:"width,omitempty"`
 	Height         *Dimension     `json:"height,omitempty"`
-	X              *Dimension     `json:"x,omitempty"`
-	Y              *Dimension     `json:"y,omitempty"`
-	AutoLayout     bool           `json:"autoLayout"`
 	Direction      FlowDirection  `json:"direction,omitempty"`
 	Gap            *Dimension     `json:"gap,omitempty"`
 	Padding        *Insets        `json:"padding,omitempty"`
@@ -208,10 +215,10 @@ func validatePage(ctx context.Context, v *validate.Validator, page Page) error {
 	for i := range page.Nodes {
 		path := fmt.Sprintf("nodes[%d]", i)
 		if err := require(ctx, v, "node", nodeValidation{
-			node:             page.Nodes[i],
-			path:             path,
-			parentAutoLayout: false,
-			seenIDs:          seen,
+			node:       page.Nodes[i],
+			path:       path,
+			parentNode: false,
+			seenIDs:    seen,
 		}, path); err != nil {
 			return err
 		}
@@ -285,10 +292,10 @@ func validateTimestampOrder(_ context.Context, value any, _ ...any) error {
 }
 
 type nodeValidation struct {
-	node             Node
-	path             string
-	parentAutoLayout bool
-	seenIDs          map[string]struct{}
+	node       Node
+	path       string
+	parentNode bool
+	seenIDs    map[string]struct{}
 }
 
 func validateNode(ctx context.Context, v *validate.Validator, input nodeValidation) error {
@@ -304,7 +311,24 @@ func validateNode(ctx context.Context, v *validate.Validator, input nodeValidati
 	if err := require(ctx, v, "node-props", input.node.Props, input.path+".props"); err != nil {
 		return err
 	}
-	if err := require(ctx, v, "node-layout", layoutValidation{layout: input.node.Layout, path: input.path + ".layout", parentAutoLayout: input.parentAutoLayout}, input.path+".layout"); err != nil {
+	if input.node.LegacyProps != nil {
+		if err := require(ctx, v, "node-props", input.node.LegacyProps, input.path+".legacyProps"); err != nil {
+			return err
+		}
+	}
+	if err := require(ctx, v, "node-layout", layoutValidation{layout: input.node.Layout, path: input.path + ".layout"}, input.path+".layout"); err != nil {
+		return err
+	}
+	if input.parentNode && input.node.Slot == "" {
+		return fmt.Errorf("%s.slot: required for child nodes", input.path)
+	}
+	if !input.parentNode && (input.node.Slot != "" || input.node.GroupType != "" || input.node.GroupID != "") {
+		return fmt.Errorf("%s: root nodes cannot set slot or group placement", input.path)
+	}
+	if (input.node.GroupType == "") != (input.node.GroupID == "") {
+		return fmt.Errorf("%s: groupType and groupId must either both be set or both be omitted", input.path)
+	}
+	if err := validateNodeGroups(input.node, input.path); err != nil {
 		return err
 	}
 	if input.node.Children == nil {
@@ -313,12 +337,31 @@ func validateNode(ctx context.Context, v *validate.Validator, input nodeValidati
 	for i := range input.node.Children {
 		childPath := fmt.Sprintf("%s.children[%d]", input.path, i)
 		if err := require(ctx, v, "node", nodeValidation{
-			node:             input.node.Children[i],
-			path:             childPath,
-			parentAutoLayout: input.node.Layout.AutoLayout,
-			seenIDs:          input.seenIDs,
+			node:       input.node.Children[i],
+			path:       childPath,
+			parentNode: true,
+			seenIDs:    input.seenIDs,
 		}, childPath); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+func validateNodeGroups(node Node, path string) error {
+	for groupType, groups := range node.Groups {
+		if groupType == "" || len(groups) == 0 {
+			return fmt.Errorf("%s.groups: group type and group list must be non-empty", path)
+		}
+		seen := make(map[string]struct{}, len(groups))
+		for index, group := range groups {
+			if group.ID == "" || group.ID != strings.TrimSpace(group.ID) {
+				return fmt.Errorf("%s.groups.%s[%d].id: must be non-empty with no surrounding whitespace", path, groupType, index)
+			}
+			if _, exists := seen[group.ID]; exists {
+				return fmt.Errorf("%s.groups.%s[%d].id: duplicate group ID %q", path, groupType, index, group.ID)
+			}
+			seen[group.ID] = struct{}{}
 		}
 	}
 	return nil
@@ -361,16 +404,12 @@ func validateProps(_ context.Context, value any, _ ...any) error {
 }
 
 type layoutValidation struct {
-	layout           Layout
-	path             string
-	parentAutoLayout bool
+	layout Layout
+	path   string
 }
 
 func validateLayout(ctx context.Context, v *validate.Validator, input layoutValidation) error {
 	l := input.layout
-	if !input.parentAutoLayout && (l.Width == nil || l.Height == nil) {
-		return fmt.Errorf("%s: width and height are required when the parent uses free positioning", input.path)
-	}
 	if l.Width != nil {
 		if err := require(ctx, v, "dimension", dimensionValidation{value: *l.Width, kind: dimensionSize}, input.path+".width"); err != nil {
 			return err
@@ -378,23 +417,6 @@ func validateLayout(ctx context.Context, v *validate.Validator, input layoutVali
 	}
 	if l.Height != nil {
 		if err := require(ctx, v, "dimension", dimensionValidation{value: *l.Height, kind: dimensionSize}, input.path+".height"); err != nil {
-			return err
-		}
-	}
-	if (l.X == nil) != (l.Y == nil) {
-		return fmt.Errorf("%s: x and y must either both be set or both be omitted", input.path)
-	}
-	if input.parentAutoLayout && l.X != nil {
-		return fmt.Errorf("%s: x/y are not used for children of an Auto Layout node", input.path)
-	}
-	if !input.parentAutoLayout && l.X == nil {
-		return fmt.Errorf("%s: x and y are required when the parent uses free positioning", input.path)
-	}
-	if l.X != nil {
-		if err := require(ctx, v, "dimension", dimensionValidation{value: *l.X, kind: dimensionOffset}, input.path+".x"); err != nil {
-			return err
-		}
-		if err := require(ctx, v, "dimension", dimensionValidation{value: *l.Y, kind: dimensionOffset}, input.path+".y"); err != nil {
 			return err
 		}
 	}
@@ -426,24 +448,6 @@ func validateLayout(ctx context.Context, v *validate.Validator, input layoutVali
 	default:
 		return fmt.Errorf("%s.justifyContent: unsupported distribution %q", input.path, l.JustifyContent)
 	}
-	if !l.AutoLayout {
-		return nil
-	}
-	if l.Direction == "" {
-		return fmt.Errorf("%s.direction: must be %q or %q", input.path, FlowRow, FlowColumn)
-	}
-	if l.Gap == nil {
-		return fmt.Errorf("%s.gap: required when autoLayout=true", input.path)
-	}
-	if l.Padding == nil {
-		return fmt.Errorf("%s.padding: required when autoLayout=true", input.path)
-	}
-	if l.AlignItems == "" {
-		return fmt.Errorf("%s.alignItems: unsupported alignment %q", input.path, l.AlignItems)
-	}
-	if l.JustifyContent == "" {
-		return fmt.Errorf("%s.justifyContent: unsupported distribution %q", input.path, l.JustifyContent)
-	}
 	return nil
 }
 
@@ -451,7 +455,6 @@ type dimensionKind uint8
 
 const (
 	dimensionSize dimensionKind = iota
-	dimensionOffset
 	dimensionSpacing
 )
 
@@ -482,8 +485,6 @@ func validateDimension(_ context.Context, value any, _ ...any) error {
 		if input.value.Value < 0 {
 			return errors.New("must not be negative")
 		}
-	case dimensionOffset:
-		// Negative positions are valid for partially off-canvas wireframes.
 	default:
 		return fmt.Errorf("unknown dimension kind %d", input.kind)
 	}
@@ -499,8 +500,8 @@ func (p Page) MarshalJSON() ([]byte, error) {
 	return json.Marshal(pageJSON(p))
 }
 
-// UnmarshalJSON decodes only the current schema version and leaves the receiver
-// untouched when decoding or validation fails.
+// UnmarshalJSON decodes the current schema or migrates the previous version,
+// leaving the receiver untouched when decoding or validation fails.
 func (p *Page) UnmarshalJSON(data []byte) error {
 	decoded, err := UnmarshalPage(data)
 	if err != nil {
@@ -510,8 +511,8 @@ func (p *Page) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
-// UnmarshalPage reads a document, reports unsupported versions explicitly, and
-// rejects unknown fields so schema changes require an intentional version bump.
+// UnmarshalPage reads a document, migrates schema v1, reports unsupported
+// versions explicitly, and rejects unknown fields in each supported schema.
 func UnmarshalPage(data []byte) (Page, error) {
 	var header map[string]json.RawMessage
 	headerDecoder := json.NewDecoder(bytes.NewReader(data))
@@ -535,6 +536,9 @@ func UnmarshalPage(data []byte) (Page, error) {
 	if err := json.Unmarshal(versionRaw, &version); err != nil {
 		return Page{}, fmt.Errorf("schemaVersion must be an integer: %w", err)
 	}
+	if version == 1 {
+		return unmarshalPageV1(data)
+	}
 	if version != CurrentSchemaVersion {
 		return Page{}, &UnsupportedSchemaVersionError{Received: version, Supported: CurrentSchemaVersion}
 	}
@@ -554,6 +558,158 @@ func UnmarshalPage(data []byte) (Page, error) {
 		return Page{}, err
 	}
 	return page, nil
+}
+
+type pageV1 struct {
+	SchemaVersion int       `json:"schemaVersion"`
+	ID            string    `json:"id"`
+	Name          string    `json:"name"`
+	CreatedAt     time.Time `json:"createdAt"`
+	UpdatedAt     time.Time `json:"updatedAt"`
+	Revision      uint64    `json:"revision"`
+	Nodes         []nodeV1  `json:"nodes"`
+}
+
+type nodeV1 struct {
+	ID       string                     `json:"id"`
+	Type     string                     `json:"type"`
+	Props    map[string]json.RawMessage `json:"props,omitempty"`
+	Layout   layoutV1                   `json:"layout"`
+	Children []nodeV1                   `json:"children"`
+}
+
+type layoutV1 struct {
+	Width          *Dimension     `json:"width,omitempty"`
+	Height         *Dimension     `json:"height,omitempty"`
+	X              *Dimension     `json:"x,omitempty"`
+	Y              *Dimension     `json:"y,omitempty"`
+	AutoLayout     bool           `json:"autoLayout"`
+	Direction      FlowDirection  `json:"direction,omitempty"`
+	Gap            *Dimension     `json:"gap,omitempty"`
+	Padding        *Insets        `json:"padding,omitempty"`
+	AlignItems     Alignment      `json:"alignItems,omitempty"`
+	JustifyContent JustifyContent `json:"justifyContent,omitempty"`
+}
+
+type nodePlacementV2 struct {
+	slot      string
+	groupType string
+	groupID   string
+}
+
+func unmarshalPageV1(data []byte) (Page, error) {
+	var decoded pageV1
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&decoded); err != nil {
+		return Page{}, fmt.Errorf("decode page v1 document: %w", err)
+	}
+	if err := ensureJSONEOF(decoder); err != nil {
+		return Page{}, fmt.Errorf("decode page v1 document: %w", err)
+	}
+	if decoded.Nodes == nil {
+		return Page{}, fmt.Errorf("nodes: %w: must be an array (use [] for an empty page)", ErrInvalidDocument)
+	}
+	page := Page{
+		SchemaVersion: CurrentSchemaVersion,
+		ID:            decoded.ID,
+		Name:          decoded.Name,
+		CreatedAt:     decoded.CreatedAt,
+		UpdatedAt:     decoded.UpdatedAt,
+		Revision:      decoded.Revision,
+		Nodes:         make([]Node, len(decoded.Nodes)),
+		migrated:      true,
+	}
+	for index, node := range decoded.Nodes {
+		migrated, err := migrateNodeV1(node, nodePlacementV2{})
+		if err != nil {
+			return Page{}, fmt.Errorf("nodes[%d]: %w", index, err)
+		}
+		page.Nodes[index] = migrated
+	}
+	if err := page.Validate(); err != nil {
+		return Page{}, err
+	}
+	return page, nil
+}
+
+func migrateNodeV1(source nodeV1, placement nodePlacementV2) (Node, error) {
+	node := Node{
+		ID:    source.ID,
+		Type:  source.Type,
+		Props: make(map[string]json.RawMessage),
+		Layout: Layout{
+			Width: source.Layout.Width, Height: source.Layout.Height,
+			Direction: source.Layout.Direction, Gap: source.Layout.Gap,
+			Padding: source.Layout.Padding, AlignItems: source.Layout.AlignItems,
+			JustifyContent: source.Layout.JustifyContent,
+		},
+		Slot: placement.slot, GroupType: placement.groupType, GroupID: placement.groupID,
+		Children: make([]Node, len(source.Children)),
+	}
+	definition, known, err := componentcatalog.Find(source.Type)
+	if err != nil {
+		return Node{}, fmt.Errorf("read component definition %q: %w", source.Type, err)
+	}
+	if known {
+		node.Props, err = componentcatalog.DefaultProps(source.Type)
+		if err != nil {
+			return Node{}, err
+		}
+		allowed := make(map[string]struct{}, len(definition.Properties))
+		for _, property := range definition.Properties {
+			allowed[property.Key] = struct{}{}
+		}
+		for key, value := range source.Props {
+			if _, ok := allowed[key]; ok {
+				node.Props[key] = append(json.RawMessage(nil), value...)
+				continue
+			}
+			if node.LegacyProps == nil {
+				node.LegacyProps = make(map[string]json.RawMessage)
+			}
+			node.LegacyProps[key] = append(json.RawMessage(nil), value...)
+		}
+	} else {
+		for key, value := range source.Props {
+			node.Props[key] = append(json.RawMessage(nil), value...)
+		}
+	}
+	if len(source.Children) > 0 {
+		childPlacement := nodePlacementV2{slot: definition.DefaultSlot}
+		if known && definition.DefaultGroupType != "" {
+			for _, group := range definition.Groups {
+				if group.ID == definition.DefaultGroupType && len(group.Slots) > 0 {
+					childPlacement.slot = group.Slots[0].ID
+					for _, slot := range group.Slots {
+						if slot.ID == definition.DefaultSlot {
+							childPlacement.slot = slot.ID
+							break
+						}
+					}
+					childPlacement.groupType = group.ID
+					childPlacement.groupID = "migrated-" + source.ID
+					break
+				}
+			}
+		}
+		if !known || childPlacement.slot == "" {
+			childPlacement.slot = "content"
+		}
+		if childPlacement.groupType != "" {
+			node.Groups = map[string][]NodeGroup{
+				childPlacement.groupType: {{ID: childPlacement.groupID}},
+			}
+		}
+		for index, child := range source.Children {
+			migrated, err := migrateNodeV1(child, childPlacement)
+			if err != nil {
+				return Node{}, fmt.Errorf("children[%d]: %w", index, err)
+			}
+			node.Children[index] = migrated
+		}
+	}
+	return node, nil
 }
 
 func ensureJSONEOF(decoder *json.Decoder) error {

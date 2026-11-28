@@ -9,12 +9,10 @@ export interface PageNode {
   id: string;
   type: string;
   props: Record<string, unknown>;
+  legacyProps?: Record<string, unknown>;
   layout: {
     width?: Dimension;
     height?: Dimension;
-    x?: Dimension;
-    y?: Dimension;
-    autoLayout: boolean;
     direction?: "row" | "column";
     gap?: Dimension;
     padding?: {
@@ -26,11 +24,19 @@ export interface PageNode {
     alignItems?: "start" | "center" | "end" | "stretch";
     justifyContent?: "start" | "center" | "end" | "space-between" | "space-around" | "space-evenly";
   };
+  slot?: string;
+  groupType?: string;
+  groupId?: string;
+  groups?: Record<string, PageNodeGroup[]>;
   children: PageNode[];
 }
 
+export interface PageNodeGroup {
+  id: string;
+}
+
 export interface PageDocument {
-  schemaVersion: 1;
+  schemaVersion: 2;
   id: string;
   name: string;
   createdAt: string;

@@ -57,10 +57,13 @@ type mutatePageInput struct {
 
 //easyjson:json
 type mutationOperationInput struct {
-	Operation     string          `json:"operation" mcp:"description=One of add, update, move, or delete"`
-	NodeID        string          `json:"nodeId,omitempty" mcp:"description=Stable node ID; required by every operation. Use a unique UUID for add"`
+	Operation     string          `json:"operation" mcp:"description=One of add, update, move, delete, group-add, group-delete, or group-move"`
+	NodeID        string          `json:"nodeId,omitempty" mcp:"description=Node ID; use a new unique ID for add and the parent node ID for group operations"`
 	ComponentType string          `json:"componentType,omitempty" mcp:"description=Catalog component ID; required for add"`
 	ParentID      string          `json:"parentId,omitempty" mcp:"description=Destination container ID for add or move; omit to target the page root"`
+	SlotID        string          `json:"slotId,omitempty" mcp:"description=Destination named slot from the parent catalog definition; required when adding or moving inside a parent"`
+	GroupType     string          `json:"groupType,omitempty" mcp:"description=Repeatable group type from the parent component catalog definition"`
+	GroupID       string          `json:"groupId,omitempty" mcp:"description=Target group instance ID for add or move; group-add supplies the new instance ID"`
 	Index         *int            `json:"index,omitempty" mcp:"description=Zero-based insertion index; omit to append"`
 	Properties    []propertyInput `json:"properties,omitempty" mcp:"description=Property updates for add or update; each entry must set exactly one value field"`
 	Layout        *layoutInput    `json:"layout,omitempty" mcp:"description=Full replacement layout for add or update"`
@@ -92,9 +95,6 @@ type insetsInput struct {
 type layoutInput struct {
 	Width          *dimensionInput `json:"width,omitempty"`
 	Height         *dimensionInput `json:"height,omitempty"`
-	X              *dimensionInput `json:"x,omitempty"`
-	Y              *dimensionInput `json:"y,omitempty"`
-	AutoLayout     *bool           `json:"autoLayout" mcp:"description=Whether this node lays out its children in a row or column"`
 	Direction      string          `json:"direction,omitempty"`
 	Gap            *dimensionInput `json:"gap,omitempty"`
 	Padding        *insetsInput    `json:"padding,omitempty"`

@@ -260,10 +260,10 @@ func compareNodes(previous, current []documents.Node) ([]NodeChange, bool) {
 			changes = append(changes, NodeChange{Kind: "delete", NodeID: id, ComponentType: old.node.Type})
 			continue
 		}
-		if old.parentID != newNode.parentID || old.index != newNode.index {
+		if old.parentID != newNode.parentID || old.index != newNode.index || old.node.Slot != newNode.node.Slot || old.node.GroupType != newNode.node.GroupType || old.node.GroupID != newNode.node.GroupID {
 			changes = append(changes, NodeChange{Kind: "move", NodeID: id, ComponentType: newNode.node.Type})
 		}
-		if old.node.Type != newNode.node.Type || !reflect.DeepEqual(old.node.Props, newNode.node.Props) || !reflect.DeepEqual(old.node.Layout, newNode.node.Layout) {
+		if old.node.Type != newNode.node.Type || !reflect.DeepEqual(old.node.Props, newNode.node.Props) || !reflect.DeepEqual(old.node.LegacyProps, newNode.node.LegacyProps) || !reflect.DeepEqual(old.node.Layout, newNode.node.Layout) || !reflect.DeepEqual(old.node.Groups, newNode.node.Groups) {
 			changes = append(changes, NodeChange{Kind: "update", NodeID: id, ComponentType: newNode.node.Type})
 		}
 	}

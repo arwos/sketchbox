@@ -49,11 +49,41 @@ func validateComponentNodes(nodes []documents.Node, path string) error {
 		if err := componentcatalog.ValidateProps(node.Type, node.Props); err != nil {
 			return fmt.Errorf("%s.props: %w", nodePath, err)
 		}
-		if len(node.Children) > 0 && !definition.AcceptsChildren {
-			return fmt.Errorf("%s.children: component %q does not accept children", nodePath, node.Type)
+		validGroups := make(map[string]componentcatalog.Group, len(definition.Groups))
+		for _, group := range definition.Groups {
+			validGroups[group.ID] = group
+		}
+		groupIDs := make(map[string]map[string]struct{}, len(node.Groups))
+		for groupType, groups := range node.Groups {
+			if _, ok := validGroups[groupType]; !ok {
+				return fmt.Errorf("%s.groups: component %q has no group type %q", nodePath, node.Type, groupType)
+			}
+			groupIDs[groupType] = make(map[string]struct{}, len(groups))
+			for _, group := range groups {
+				if group.ID == "" {
+					return fmt.Errorf("%s.groups.%s: group ID is required", nodePath, groupType)
+				}
+				groupIDs[groupType][group.ID] = struct{}{}
+			}
 		}
 		if err := validateComponentNodes(node.Children, nodePath+".children"); err != nil {
 			return err
+		}
+		for childIndex, child := range node.Children {
+			childPath := fmt.Sprintf("%s.children[%d]", nodePath, childIndex)
+			if child.GroupType == "" {
+				if !componentcatalog.HasSlot(definition, child.Slot) {
+					return fmt.Errorf("%s.slot: component %q has no slot %q", childPath, node.Type, child.Slot)
+				}
+				continue
+			}
+			group, ok := validGroups[child.GroupType]
+			if !ok || !componentcatalog.HasSlot(componentcatalog.Definition{Slots: group.Slots}, child.Slot) {
+				return fmt.Errorf("%s: component %q group %q has no slot %q", childPath, node.Type, child.GroupType, child.Slot)
+			}
+			if _, ok := groupIDs[child.GroupType][child.GroupID]; !ok {
+				return fmt.Errorf("%s: group %q of type %q was not found", childPath, child.GroupID, child.GroupType)
+			}
 		}
 	}
 	return nil
@@ -63,6 +93,9 @@ func normalizeNodes(nodes []documents.Node) {
 	for i := range nodes {
 		nodes[i].ID = strings.TrimSpace(nodes[i].ID)
 		nodes[i].Type = strings.TrimSpace(nodes[i].Type)
+		nodes[i].Slot = strings.TrimSpace(nodes[i].Slot)
+		nodes[i].GroupType = strings.TrimSpace(nodes[i].GroupType)
+		nodes[i].GroupID = strings.TrimSpace(nodes[i].GroupID)
 		normalizeNodes(nodes[i].Children)
 	}
 }

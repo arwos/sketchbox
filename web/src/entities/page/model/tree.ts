@@ -2,10 +2,16 @@ import type { PageNode } from "./page";
 
 export type NodeDropTarget =
   | { kind: "root" }
-  | { kind: "inside"; parentID: string }
+  | { kind: "inside"; parentID: string; slotID: string; groupType?: string; groupID?: string }
   | { kind: "before" | "after"; nodeID: string };
 
-export type AcceptsChildren = (node: PageNode) => boolean;
+export interface NodePlacement {
+  slotID: string;
+  groupType?: string;
+  groupID?: string;
+}
+
+export type AcceptsChildren = (parent: PageNode, placement: NodePlacement) => boolean;
 
 export interface NodeLocation {
   node: PageNode;
@@ -18,6 +24,7 @@ interface ResolvedTarget {
   parent: PageNode | null;
   parentID: string | null;
   index: number;
+  placement: NodePlacement;
 }
 
 export function findNodeLocation(nodes: readonly PageNode[], nodeID: string): NodeLocation | null {
@@ -35,9 +42,7 @@ function findNodeLocationInChildren(parent: PageNode, nodeID: string): NodeLocat
   for (let index = 0; index < parent.children.length; index += 1) {
     const node = parent.children[index];
     if (!node) continue;
-    if (node.id === nodeID) {
-      return { node, parentID: parent.id, index, siblings: parent.children };
-    }
+    if (node.id === nodeID) return { node, parentID: parent.id, index, siblings: parent.children };
     const childLocation = findNodeLocationInChildren(node, nodeID);
     if (childLocation) return childLocation;
   }
@@ -51,9 +56,9 @@ export function insertPageNode(
   acceptsChildren: AcceptsChildren,
 ): PageNode[] | null {
   if (findNodeLocation(nodes, node.id)) return null;
-  const resolved = resolveTarget(nodes, target, acceptsChildren);
-  if (!resolved) return null;
-  return insertAt(nodes, prepareNodeForParent(node, resolved.parent, resolved.index), resolved.parentID, resolved.index);
+  const resolved = resolveTarget(nodes, target);
+  if (!resolved || (resolved.parent && !acceptsChildren(resolved.parent, resolved.placement))) return null;
+  return insertAt(nodes, prepareNodeForParent(node, resolved), resolved.parentID, resolved.index);
 }
 
 export function movePageNode(
@@ -67,11 +72,17 @@ export function movePageNode(
 
   const remaining = removePageNode(nodes, nodeID);
   if (!remaining) return null;
-  const resolved = resolveTarget(remaining, target, acceptsChildren);
-  if (!resolved) return null;
-  if (source.parentID === resolved.parentID && source.index === resolved.index) return null;
+  const resolved = resolveTarget(remaining, target);
+  if (!resolved || (resolved.parent && !acceptsChildren(resolved.parent, resolved.placement))) return null;
+  if (
+    source.parentID === resolved.parentID &&
+    source.index === resolved.index &&
+    (source.node.slot ?? "") === resolved.placement.slotID &&
+    source.node.groupType === resolved.placement.groupType &&
+    source.node.groupId === resolved.placement.groupID
+  ) return null;
 
-  const movedNode = prepareNodeForParent(source.node, resolved.parent, resolved.index);
+  const movedNode = prepareNodeForParent(source.node, resolved);
   return insertAt(remaining, movedNode, resolved.parentID, resolved.index);
 }
 
@@ -117,59 +128,34 @@ export function updatePageNode(
   return changed ? next : null;
 }
 
-export function setPageNodeAutoLayout(
-  nodes: readonly PageNode[],
-  nodeID: string,
-  autoLayout: boolean,
-): PageNode[] | null {
-  return updatePageNode(nodes, nodeID, (node) => {
-    if (node.layout.autoLayout === autoLayout) return node;
-    const layout: PageNode["layout"] = autoLayout
-      ? {
-          ...node.layout,
-          autoLayout: true,
-          direction: node.layout.direction ?? "column",
-          gap: node.layout.gap ?? { value: 1, unit: "em" },
-          padding: node.layout.padding ?? {
-            top: { value: 1, unit: "em" },
-            right: { value: 1, unit: "em" },
-            bottom: { value: 1, unit: "em" },
-            left: { value: 1, unit: "em" },
-          },
-          alignItems: node.layout.alignItems ?? "stretch",
-          justifyContent: node.layout.justifyContent ?? "start",
-        }
-      : {
-          ...node.layout,
-          autoLayout: false,
-        };
-    const updatedParent = { ...node, layout };
-    const children = node.children.map((child, index) => prepareNodeForParent(child, updatedParent, index));
-    return { ...updatedParent, children };
-  });
-}
-
-function resolveTarget(
-  nodes: readonly PageNode[],
-  target: NodeDropTarget,
-  acceptsChildren: AcceptsChildren,
-): ResolvedTarget | null {
-  if (target.kind === "root") return { parent: null, parentID: null, index: nodes.length };
+function resolveTarget(nodes: readonly PageNode[], target: NodeDropTarget): ResolvedTarget | null {
+  if (target.kind === "root") {
+    return { parent: null, parentID: null, index: nodes.length, placement: { slotID: "" } };
+  }
 
   if (target.kind === "inside") {
     const parent = findNodeLocation(nodes, target.parentID)?.node;
-    if (!parent || !acceptsChildren(parent)) return null;
-    return { parent, parentID: parent.id, index: parent.children.length };
+    if (!parent) return null;
+    return {
+      parent,
+      parentID: parent.id,
+      index: parent.children.length,
+      placement: { slotID: target.slotID, groupType: target.groupType, groupID: target.groupID },
+    };
   }
 
   const relative = findNodeLocation(nodes, target.nodeID);
   if (!relative) return null;
   const parent = relative.parentID ? findNodeLocation(nodes, relative.parentID)?.node ?? null : null;
-  if (relative.parentID && (!parent || !acceptsChildren(parent))) return null;
   return {
     parent,
     parentID: relative.parentID,
     index: relative.index + (target.kind === "after" ? 1 : 0),
+    placement: {
+      slotID: relative.node.slot ?? "",
+      groupType: relative.node.groupType,
+      groupID: relative.node.groupId,
+    },
   };
 }
 
@@ -184,18 +170,13 @@ function containsNode(node: PageNode, nodeID: string): boolean {
   return node.children.some((child) => child.id === nodeID || containsNode(child, nodeID));
 }
 
-function prepareNodeForParent(node: PageNode, parent: PageNode | null, index: number): PageNode {
-  const layout = { ...node.layout };
-  if (parent?.layout.autoLayout) {
-    delete layout.x;
-    delete layout.y;
-  } else {
-    layout.x ??= { value: 0, unit: "%" };
-    layout.y ??= { value: index * 12, unit: "em" };
-    layout.width ??= { value: 100, unit: "%" };
-    layout.height ??= { value: 10, unit: "em" };
-  }
-  return { ...node, layout };
+function prepareNodeForParent(node: PageNode, target: ResolvedTarget): PageNode {
+  return {
+    ...node,
+    slot: target.placement.slotID || undefined,
+    groupType: target.placement.groupType,
+    groupId: target.placement.groupID,
+  };
 }
 
 function insertAt(

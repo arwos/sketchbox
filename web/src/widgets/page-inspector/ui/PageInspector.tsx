@@ -53,11 +53,13 @@ function DimensionEditor({
   label,
   value,
   min,
+  disabled = false,
   onCommit,
 }: {
   label: string;
   value: Dimension;
   min?: number;
+  disabled?: boolean;
   onCommit: (value: Dimension) => void;
 }) {
   const [draft, setDraft] = useState(String(value.value));
@@ -74,31 +76,34 @@ function DimensionEditor({
   }
 
   function commitValue() {
+    if (disabled) return;
     const next = parsedValue();
     if (next === null) {
       setDraft(String(value.value));
       return;
     }
-    onCommit({ value: next, unit });
+    if (next !== value.value || unit !== value.unit) onCommit({ value: next, unit });
   }
 
   function changeUnit(nextUnit: DimensionUnit) {
+    if (disabled) return;
     const next = parsedValue();
     if (next === null) {
       setDraft(String(value.value));
-      onCommit({ ...value, unit: nextUnit });
+      if (value.unit !== nextUnit) onCommit({ ...value, unit: nextUnit });
     } else {
-      onCommit({ value: next, unit: nextUnit });
+      if (next !== value.value || nextUnit !== value.unit) onCommit({ value: next, unit: nextUnit });
     }
     setUnit(nextUnit);
   }
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_4.5rem] gap-1.5">
+    <div className="grid grid-cols-[minmax(0,1fr)_3.5rem] gap-1.5">
       <input
         aria-label={label}
         type="number"
         value={draft}
+        disabled={disabled}
         min={min}
         step="0.1"
         onChange={(event) => setDraft(event.target.value)}
@@ -111,11 +116,45 @@ function DimensionEditor({
       <select
         aria-label={`${label}: единица измерения`}
         value={unit}
+        disabled={disabled}
         onChange={(event) => changeUnit(event.target.value as DimensionUnit)}
         className={`${inspectorControlClass} px-1.5`}
       >
         {dimensionUnits.map((candidate) => <option key={candidate} value={candidate}>{candidate}</option>)}
       </select>
+    </div>
+  );
+}
+
+function DimensionOverride({
+  label,
+  value,
+  fallback,
+  defaultLabel,
+  onCommit,
+}: {
+  label: string;
+  value: Dimension | undefined;
+  fallback: Dimension;
+  defaultLabel: string;
+  onCommit: (value: Dimension | undefined) => void;
+}) {
+  const overridden = value !== undefined;
+  return (
+    <div className="min-w-0 space-y-1 text-xs text-neutral-600">
+      <div className="flex min-h-5 items-center justify-between gap-2">
+        <span className="min-w-0 truncate">{label}</span>
+        <button
+          type="button"
+          aria-label={overridden ? `Сбросить ${label.toLocaleLowerCase()} к значению по умолчанию` : `Задать ${label.toLocaleLowerCase()}`}
+          onClick={() => onCommit(overridden ? undefined : fallback)}
+          className="shrink-0 whitespace-nowrap rounded px-1 py-0.5 text-[10px] text-neutral-700 underline underline-offset-2 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+        >
+          {overridden ? "Авто" : "Задать"}
+        </button>
+      </div>
+      <p className="m-0 h-4 truncate text-[10px] leading-4 text-neutral-500">{overridden ? "Переопределено" : defaultLabel}</p>
+      <DimensionEditor label={label} value={value ?? fallback} disabled={!overridden} min={0.1} onCommit={(next) => onCommit(next)} />
     </div>
   );
 }
@@ -199,24 +238,25 @@ function TextDraftField({
 
 export function PageInspector({
   node,
-  parentAutoLayout,
   onUpdateLayout,
-  onToggleAutoLayout,
   onUpdateProperty,
+  onAddGroup,
+  onDeleteGroup,
+  onMoveGroup,
 }: {
   node: PageNode | null;
-  parentAutoLayout: boolean;
   onUpdateLayout: (nodeID: string, layout: Partial<PageNode["layout"]>) => void;
-  onToggleAutoLayout: (nodeID: string, autoLayout: boolean) => void;
   onUpdateProperty: (nodeID: string, property: string, value: string | number | boolean) => void;
+  onAddGroup: (nodeID: string, groupType: string) => void;
+  onDeleteGroup: (nodeID: string, groupType: string, groupID: string) => void;
+  onMoveGroup: (nodeID: string, groupType: string, groupID: string, offset: -1 | 1) => void;
 }) {
   const definition = node ? getComponentDefinition(node.type) : undefined;
   if (!node) {
     return <p className="mt-4 text-sm leading-6 text-neutral-600">Выберите слой, чтобы посмотреть его свойства.</p>;
   }
-  const width = node.layout.width ?? { value: 100, unit: "%" as const };
-  const height = node.layout.height ?? { value: 10, unit: "em" as const };
   const layout = node.layout;
+  const isLayoutContainer = node.type === "flex" || node.type === "grid";
   return (
     <div className="mt-4 space-y-4">
       <div className="min-w-0 border-b border-neutral-200 pb-3">
@@ -224,52 +264,34 @@ export function PageInspector({
         <code className="mt-1 block break-all font-mono text-xs text-neutral-600">{node.type}</code>
       </div>
       <section aria-labelledby="inspector-layout-title" className="space-y-3 border-b border-neutral-200 pb-4">
-        <div className="flex items-center justify-between gap-2">
-          <h3 id="inspector-layout-title" className="text-xs font-semibold uppercase tracking-[0.1em] text-neutral-700">Layout</h3>
-          <label className="flex min-h-11 items-center gap-2 text-xs font-medium text-neutral-900">
-            <input
-              type="checkbox"
-              aria-label="Auto Layout"
-              checked={layout.autoLayout}
-              onChange={(event) => onToggleAutoLayout(node.id, event.target.checked)}
-              className="size-4 accent-neutral-950"
-            />
-            Auto Layout
-          </label>
+        <h3 id="inspector-layout-title" className="text-xs font-semibold uppercase tracking-[0.1em] text-neutral-700">Размер и поток</h3>
+        <div className="grid grid-cols-1 gap-3">
+          <DimensionOverride
+            label="Ширина"
+            value={layout.width}
+            fallback={definition?.defaultWidth === "fit" ? { value: 12, unit: "em" } : { value: 100, unit: "%" }}
+            defaultLabel={definition?.defaultWidth === "fit" ? "По размеру" : "На всю ширину"}
+            onCommit={(next) => onUpdateLayout(node.id, { width: next })}
+          />
+          <DimensionOverride
+            label="Высота"
+            value={layout.height}
+            fallback={{ value: 10, unit: "em" }}
+            defaultLabel="По содержимому"
+            onCommit={(next) => onUpdateLayout(node.id, { height: next })}
+          />
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <label className="space-y-1 text-xs text-neutral-600">
-            <span className="block">Ширина</span>
-            <DimensionEditor label="Ширина" value={width} min={0.1} onCommit={(next) => onUpdateLayout(node.id, { width: next })} />
-          </label>
-          <label className="space-y-1 text-xs text-neutral-600">
-            <span className="block">{layout.autoLayout ? "Мин. высота" : "Высота"}</span>
-            <DimensionEditor label={layout.autoLayout ? "Минимальная высота" : "Высота"} value={height} min={0.1} onCommit={(next) => onUpdateLayout(node.id, { height: next })} />
-          </label>
-        </div>
-        {parentAutoLayout ? (
-          <p className="text-xs leading-5 text-neutral-600">Положение задаёт поток Auto Layout родителя. Чтобы редактировать x/y, выключите его у родительского слоя.</p>
-        ) : (
-          <div className="grid grid-cols-2 gap-2">
-            <label className="space-y-1 text-xs text-neutral-600">
-              <span className="block">X</span>
-              <DimensionEditor label="X" value={layout.x ?? { value: 0, unit: "%" }} onCommit={(next) => onUpdateLayout(node.id, { x: next })} />
-            </label>
-            <label className="space-y-1 text-xs text-neutral-600">
-              <span className="block">Y</span>
-              <DimensionEditor label="Y" value={layout.y ?? { value: 0, unit: "em" }} onCommit={(next) => onUpdateLayout(node.id, { y: next })} />
-            </label>
-          </div>
-        )}
-        {layout.autoLayout ? (
+        {isLayoutContainer ? (
           <div className="space-y-3 border-t border-neutral-100 pt-3">
-            <label className="block space-y-1 text-xs text-neutral-600">
-              <span className="block">Направление потока</span>
-              <select aria-label="Направление потока" value={layout.direction ?? "column"} onChange={(event) => onUpdateLayout(node.id, { direction: event.target.value as "row" | "column" })} className={inspectorControlClass}>
-                <option value="column">Column</option>
-                <option value="row">Row</option>
-              </select>
-            </label>
+            {node.type !== "grid" ? (
+              <label className="block space-y-1 text-xs text-neutral-600">
+                <span className="block">Направление</span>
+                <select aria-label="Направление потока" value={layout.direction ?? "column"} onChange={(event) => onUpdateLayout(node.id, { direction: event.target.value as "row" | "column" })} className={inspectorControlClass}>
+                  <option value="column">Column</option>
+                  <option value="row">Row</option>
+                </select>
+              </label>
+            ) : null}
             <label className="block space-y-1 text-xs text-neutral-600">
               <span className="block">Gap</span>
               <DimensionEditor label="Gap" value={layout.gap ?? { value: 1, unit: "em" }} min={0} onCommit={(next) => onUpdateLayout(node.id, { gap: next })} />
@@ -321,18 +343,54 @@ export function PageInspector({
             </div>
           </div>
         ) : null}
-        <p className="text-[11px] leading-4 text-neutral-500">
-          {layout.autoLayout ? "В Auto Layout контейнер растёт по содержимому; высота задаёт минимум. " : ""}
-          При смене единицы сохраняется числовое значение. vw/vh считаются от холста.
-        </p>
+        <p className="text-[11px] leading-4 text-neutral-500">Элементы идут сверху вниз. Только Flex и Grid задают поток дочерних элементов; размеры можно переопределить. vw/vh считаются от холста.</p>
       </section>
+      {definition?.groups.length ? (
+        <section aria-labelledby="inspector-groups-title" className="space-y-3 border-b border-neutral-200 pb-4">
+          <h3 id="inspector-groups-title" className="text-xs font-semibold uppercase tracking-[0.1em] text-neutral-700">Повторяемые элементы</h3>
+          {definition.groups.map((group) => {
+            const instances = node.groups?.[group.id] ?? [];
+            return (
+              <div key={group.id} className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-neutral-800">{group.label}</span>
+                  <button type="button" onClick={() => onAddGroup(node.id, group.id)} className="min-h-9 rounded-md border border-neutral-300 px-2 text-xs text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">Добавить</button>
+                </div>
+                {instances.length > 0 ? (
+                  <ol className="m-0 list-none space-y-1 p-0">
+                    {instances.map((instance, index) => (
+                      <li key={instance.id} className="flex min-h-9 items-center justify-between gap-1 rounded-md bg-neutral-50 px-2">
+                        <span className="min-w-0 truncate text-xs text-neutral-700">{group.label} {index + 1}</span>
+                        <span className="flex shrink-0 gap-1">
+                          <button type="button" aria-label={`Переместить ${group.label} ${index + 1} выше`} disabled={index === 0} onClick={() => onMoveGroup(node.id, group.id, instance.id, -1)} className="size-7 rounded border border-neutral-300 text-xs disabled:opacity-40">↑</button>
+                          <button type="button" aria-label={`Переместить ${group.label} ${index + 1} ниже`} disabled={index === instances.length - 1} onClick={() => onMoveGroup(node.id, group.id, instance.id, 1)} className="size-7 rounded border border-neutral-300 text-xs disabled:opacity-40">↓</button>
+                          <button type="button" aria-label={`Удалить ${group.label} ${index + 1}`} onClick={() => onDeleteGroup(node.id, group.id, instance.id)} className="size-7 rounded border border-neutral-300 text-xs hover:bg-white">×</button>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <p className="text-[11px] leading-4 text-neutral-500">Добавьте элемент, затем заполните его именованные слоты на холсте.</p>
+                )}
+              </div>
+            );
+          })}
+        </section>
+      ) : null}
+      {node.legacyProps && Object.keys(node.legacyProps).length > 0 ? (
+        <details className="border-b border-neutral-200 pb-3">
+          <summary className="min-h-9 cursor-pointer text-xs font-medium text-neutral-700">Старые свойства компонента</summary>
+          <pre className="mt-2 max-h-48 overflow-auto rounded-md bg-neutral-50 p-2 text-[10px] leading-4 text-neutral-700">{JSON.stringify(node.legacyProps, null, 2)}</pre>
+          <p className="mt-1 text-[11px] leading-4 text-neutral-500">Сохранены при обновлении формата. Перенесите нужный текст в дочерние компоненты вручную.</p>
+        </details>
+      ) : null}
       {definition?.properties.length ? (
         <section aria-labelledby="inspector-properties-title" className="space-y-2">
           <h3 id="inspector-properties-title" className="text-xs font-semibold uppercase tracking-[0.1em] text-neutral-700">Свойства элемента</h3>
           {definition.properties.map((property) => (
             <div key={property.key} className="block space-y-1 border-b border-neutral-100 pb-2 text-xs text-neutral-600">
               <span className="block">{property.label}</span>
-              <ComponentPropertyEditor property={property} value={node.props[property.key]} onCommit={(value) => onUpdateProperty(node.id, property.key, value)} />
+              <ComponentPropertyEditor property={property} value={node.props?.[property.key]} onCommit={(value) => onUpdateProperty(node.id, property.key, value)} />
             </div>
           ))}
         </section>

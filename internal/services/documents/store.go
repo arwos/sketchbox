@@ -175,18 +175,27 @@ func (s *Store) Load(id string) (Page, error) {
 		return Page{}, err
 	}
 
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.closed {
 		return Page{}, errors.New("page store is closed")
 	}
 	path := s.pagePath(id)
-	page, err := readPage(path)
+	page, migrated, err := readPageWithMigration(path)
 	if err != nil {
 		return Page{}, fmt.Errorf("load page %q: %w", id, err)
 	}
 	if page.ID != id {
 		return Page{}, fmt.Errorf("page ID hash collision for %q", id)
+	}
+	if migrated {
+		page, err = persistMigratedPage(path, page)
+		if err != nil {
+			return Page{}, fmt.Errorf("migrate page %q: %w", id, err)
+		}
+		if err := s.indexPage(context.Background(), page); err != nil {
+			return page, fmt.Errorf("%w: %w", ErrIndexSyncAfterSave, err)
+		}
 	}
 	return page, nil
 }
@@ -198,8 +207,8 @@ func (s *Store) Recover() ([]Page, error) {
 	if s == nil {
 		return nil, errors.New("page store is nil")
 	}
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.closed {
 		return nil, errors.New("page store is closed")
 	}
@@ -214,9 +223,15 @@ func (s *Store) Recover() ([]Page, error) {
 			continue
 		}
 		path := filepath.Join(s.directory, entry.Name())
-		page, err := readPage(path)
+		page, migrated, err := readPageWithMigration(path)
 		if err != nil {
 			return nil, fmt.Errorf("recover page from %q: %w", path, err)
+		}
+		if migrated {
+			page, err = persistMigratedPage(path, page)
+			if err != nil {
+				return nil, fmt.Errorf("migrate page from %q: %w", path, err)
+			}
 		}
 		if entry.Name() != pageFilename(page.ID) {
 			return nil, fmt.Errorf("recover page from %q: filename does not match its page ID", path)
@@ -237,26 +252,46 @@ func pageFilename(id string) string {
 }
 
 func readPage(path string) (Page, error) {
+	page, _, err := readPageWithMigration(path)
+	return page, err
+}
+
+func readPageWithMigration(path string) (Page, bool, error) {
 	file, err := os.Open(path)
 	if err != nil {
-		return Page{}, err
+		return Page{}, false, err
 	}
 	defer file.Close()
 
 	data, err := io.ReadAll(io.LimitReader(file, maximumPageDocumentBytes+1))
 	if err != nil {
-		return Page{}, fmt.Errorf("read page JSON: %w", err)
+		return Page{}, false, fmt.Errorf("read page JSON: %w", err)
 	}
 	v, err := getValidator()
 	if err != nil {
-		return Page{}, fmt.Errorf("initialize document validator: %w", err)
+		return Page{}, false, fmt.Errorf("initialize document validator: %w", err)
 	}
 	if err := require(context.Background(), v, "document-size", len(data), "page JSON"); err != nil {
-		return Page{}, err
+		return Page{}, false, err
 	}
 	page, err := UnmarshalPage(data)
 	if err != nil {
-		return Page{}, fmt.Errorf("decode page JSON: %w", err)
+		return Page{}, false, fmt.Errorf("decode page JSON: %w", err)
+	}
+	return page, page.migrated, nil
+}
+
+func persistMigratedPage(path string, page Page) (Page, error) {
+	page.migrated = false
+	page.Revision++
+	page.UpdatedAt = nextTimestamp(page.UpdatedAt)
+	encoded, err := json.MarshalIndent(page, "", "  ")
+	if err != nil {
+		return Page{}, fmt.Errorf("encode migrated page: %w", err)
+	}
+	encoded = append(encoded, '\n')
+	if err := writeAtomic(path, encoded); err != nil {
+		return Page{}, fmt.Errorf("write migrated page: %w", err)
 	}
 	return page, nil
 }

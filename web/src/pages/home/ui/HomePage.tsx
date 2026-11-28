@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
 import {
   createDefaultProps,
   getComponentDefinition,
+  type ComponentGroupDefinition,
+  type ComponentSlotDefinition,
   WireframePreview,
 } from "@/entities/component-catalog";
 import {
@@ -16,11 +18,10 @@ import {
   readPageDragPayload,
   removePageNode,
   PageRPCError,
-  setPageNodeAutoLayout,
   setPageDragPayload,
   updatePageNode,
 } from "@/entities/page";
-import type { Dimension, NodeDropTarget, PageActivity, PageConnectionStatus, PageDocument, PageDragPayload, PageNode, PageRealtimeSession, PageSummary } from "@/entities/page";
+import type { Dimension, NodeDropTarget, NodePlacement, PageActivity, PageConnectionStatus, PageDocument, PageDragPayload, PageNode, PageRealtimeSession, PageSummary } from "@/entities/page";
 import { ComponentPalette } from "@/widgets/component-palette";
 import { PageInspector } from "@/widgets/page-inspector";
 
@@ -50,8 +51,37 @@ function readPageRoute(): PageRoute {
   }
 }
 
-function acceptsChildren(node: PageNode): boolean {
-  return getComponentDefinition(node.type)?.acceptsChildren ?? false;
+function acceptsPlacement(parent: PageNode, placement: NodePlacement): boolean {
+  const definition = getComponentDefinition(parent.type);
+  if (!definition) return false;
+  if (placement.groupType) {
+    const group = definition.groups.find((candidate) => candidate.id === placement.groupType);
+    return Boolean(
+      group?.slots.some((slot) => slot.id === placement.slotID)
+      && placement.groupID
+      && parent.groups?.[placement.groupType]?.some((instance) => instance.id === placement.groupID),
+    );
+  }
+  return definition.slots.some((slot) => slot.id === placement.slotID);
+}
+
+function defaultDropTarget(node: PageNode): NodeDropTarget | null {
+  const definition = getComponentDefinition(node.type);
+  if (!definition) return null;
+  const defaultGroup = definition.groups.find((candidate) => candidate.id === definition.defaultGroupType);
+  const defaultInstance = defaultGroup ? node.groups?.[defaultGroup.id]?.[0] : undefined;
+  const defaultGroupSlot = defaultGroup?.slots.find((candidate) => candidate.id === definition.defaultSlot) ?? defaultGroup?.slots[0];
+  if (defaultGroup && defaultInstance && defaultGroupSlot) {
+    return { kind: "inside", parentID: node.id, slotID: defaultGroupSlot.id, groupType: defaultGroup.id, groupID: defaultInstance.id };
+  }
+  if (defaultGroup) return null;
+  const slot = definition.slots.find((candidate) => candidate.id === definition.defaultSlot) ?? definition.slots[0];
+  if (slot) return { kind: "inside", parentID: node.id, slotID: slot.id };
+  const group = defaultGroup ?? definition.groups[0];
+  const instance = group ? node.groups?.[group.id]?.[0] : undefined;
+  const groupSlot = group?.slots[0];
+  if (!group || !instance || !groupSlot) return null;
+  return { kind: "inside", parentID: node.id, slotID: groupSlot.id, groupType: group.id, groupID: instance.id };
 }
 
 type DropPlacement = "before" | "inside" | "after";
@@ -67,8 +97,9 @@ type PageNodeMutation = (page: PageDocument) => PageMutationResult | null;
 function getNodeDropTarget(event: DragEvent<HTMLElement>, node: PageNode): { target: NodeDropTarget; placement: DropPlacement } {
   const bounds = event.currentTarget.getBoundingClientRect();
   const relativeY = bounds.height > 0 ? (event.clientY - bounds.top) / bounds.height : 0.5;
-  if (acceptsChildren(node) && relativeY >= 0.25 && relativeY <= 0.75) {
-    return { target: { kind: "inside", parentID: node.id }, placement: "inside" };
+  const insideTarget = defaultDropTarget(node);
+  if (insideTarget && relativeY >= 0.25 && relativeY <= 0.75) {
+    return { target: insideTarget, placement: "inside" };
   }
   const placement: DropPlacement = relativeY < 0.5 ? "before" : "after";
   return { target: { kind: placement, nodeID: node.id }, placement };
@@ -83,6 +114,32 @@ function dropPlacementClass(placement: DropPlacement | null): string {
 
 function flattenPageNodes(nodes: readonly PageNode[]): PageNode[] {
   return nodes.flatMap((node) => [node, ...flattenPageNodes(node.children)]);
+}
+
+function orderedChildren(parent: PageNode): PageNode[] {
+  const definition = getComponentDefinition(parent.type);
+  if (!definition) return parent.children;
+  const originalIndex = new Map(parent.children.map((child, index) => [child.id, index]));
+  const placementOrder = (node: PageNode): number[] => {
+    if (node.groupType) {
+      const groupIndex = definition.groups.findIndex((group) => group.id === node.groupType);
+      const group = definition.groups[groupIndex];
+      const instanceIndex = parent.groups?.[node.groupType]?.findIndex((instance) => instance.id === node.groupId) ?? -1;
+      const slotIndex = group?.slots.findIndex((slot) => slot.id === node.slot) ?? -1;
+      return [1, groupIndex < 0 ? Number.MAX_SAFE_INTEGER : groupIndex, instanceIndex < 0 ? Number.MAX_SAFE_INTEGER : instanceIndex, slotIndex < 0 ? Number.MAX_SAFE_INTEGER : slotIndex];
+    }
+    const slotIndex = definition.slots.findIndex((slot) => slot.id === node.slot);
+    return [0, slotIndex < 0 ? Number.MAX_SAFE_INTEGER : slotIndex, 0, 0];
+  };
+  return [...parent.children].sort((left, right) => {
+    const leftOrder = placementOrder(left);
+    const rightOrder = placementOrder(right);
+    for (let index = 0; index < leftOrder.length; index += 1) {
+      const delta = (leftOrder[index] ?? 0) - (rightOrder[index] ?? 0);
+      if (delta !== 0) return delta;
+    }
+    return (originalIndex.get(left.id) ?? 0) - (originalIndex.get(right.id) ?? 0);
+  });
 }
 
 function addSubtreeIDs(node: PageNode, ids: Set<string>) {
@@ -126,6 +183,7 @@ function nodeChangeLabel(kind: PageActivity["changes"][number]["kind"]): string 
 function LayerBranch({
   node,
   siblings,
+  parentNode,
   parentID,
   depth,
   selectedNodeID,
@@ -136,6 +194,7 @@ function LayerBranch({
 }: {
   node: PageNode;
   siblings: readonly PageNode[];
+  parentNode: PageNode | null;
   parentID: string | null;
   depth: number;
   selectedNodeID: string;
@@ -146,21 +205,29 @@ function LayerBranch({
 }) {
   const [dropPlacement, setDropPlacement] = useState<DropPlacement | null>(null);
   const definition = getComponentDefinition(node.type);
+  const parentDefinition = parentNode ? getComponentDefinition(parentNode.type) : undefined;
+  const parentGroup = parentDefinition?.groups.find((group) => group.id === node.groupType);
+  const parentSlot = node.groupType
+    ? parentGroup?.slots.find((slot) => slot.id === node.slot)
+    : parentDefinition?.slots.find((slot) => slot.id === node.slot);
+  const placementLabel = [parentGroup?.label, parentSlot?.label].filter(Boolean).join(" · ");
   const selected = selectedNodeID === node.id;
   const index = siblings.findIndex((sibling) => sibling.id === node.id);
+  const children = orderedChildren(node);
+  const previous = siblings[index - 1];
+  const next = siblings[index + 1];
+  const previousPlacement = previous ? defaultDropTarget(previous) : null;
 
   function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
-    const previous = siblings[index - 1];
-    const next = siblings[index + 1];
     if (event.altKey && event.key === "ArrowUp" && previous) {
       event.preventDefault();
       onMoveNode(node.id, { kind: "before", nodeID: previous.id });
     } else if (event.altKey && event.key === "ArrowDown" && next) {
       event.preventDefault();
       onMoveNode(node.id, { kind: "after", nodeID: next.id });
-    } else if (event.altKey && event.key === "ArrowRight" && previous && acceptsChildren(previous)) {
+    } else if (event.altKey && event.key === "ArrowRight" && previousPlacement) {
       event.preventDefault();
-      onMoveNode(node.id, { kind: "inside", parentID: previous.id });
+      onMoveNode(node.id, previousPlacement);
     } else if (event.altKey && event.key === "ArrowLeft" && parentID) {
       event.preventDefault();
       onMoveNode(node.id, { kind: "after", nodeID: parentID });
@@ -212,15 +279,16 @@ function LayerBranch({
         className={`flex min-h-11 w-full min-w-0 cursor-grab items-center justify-between gap-2 rounded-md px-2.5 text-left text-sm active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${selected ? "border border-neutral-900 bg-neutral-100 font-medium text-neutral-950" : "border border-transparent text-neutral-800 hover:bg-neutral-100"}`}
       >
         <span className="min-w-0 truncate">{definition?.displayName ?? node.type}</span>
-        <span className="shrink-0 text-xs text-neutral-600">{node.children.length > 0 ? node.children.length : ""}</span>
+        <span className="shrink-0 truncate text-xs text-neutral-500">{placementLabel || (node.children.length > 0 ? node.children.length : "")}</span>
       </button>
-      {node.children.length > 0 ? (
+      {children.length > 0 ? (
         <ul className="m-0 list-none space-y-1 p-0 pt-1">
-          {node.children.map((child) => (
+          {children.map((child) => (
             <LayerBranch
               key={child.id}
               node={child}
-              siblings={node.children}
+              siblings={children}
+              parentNode={node}
               parentID={node.id}
               depth={depth + 1}
               selectedNodeID={selectedNodeID}
@@ -261,6 +329,7 @@ function LayerTree({
           key={node.id}
           node={node}
           siblings={nodes}
+          parentNode={null}
           parentID={null}
           depth={0}
           selectedNodeID={selectedNodeID}
@@ -292,7 +361,7 @@ function LayerActions({
   const next = location.siblings[location.index + 1];
   const excludedIDs = new Set<string>();
   addSubtreeIDs(location.node, excludedIDs);
-  const containers = flattenPageNodes(nodes).filter((node) => acceptsChildren(node) && !excludedIDs.has(node.id));
+  const containers = flattenPageNodes(nodes).filter((node) => defaultDropTarget(node) !== null && !excludedIDs.has(node.id));
   const validDestinationID = containers.some((node) => node.id === destinationID) ? destinationID : "";
   const buttonClass = "min-h-11 rounded-md border border-neutral-300 bg-white px-2 text-left text-xs text-neutral-900 hover:border-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-50";
 
@@ -302,7 +371,7 @@ function LayerActions({
       <div className="mt-2 grid grid-cols-2 gap-2">
         <button type="button" aria-label="Переместить выбранный элемент выше" className={buttonClass} disabled={!previous} onClick={() => previous && onMoveNode(location.node.id, { kind: "before", nodeID: previous.id })}>Выше</button>
         <button type="button" aria-label="Переместить выбранный элемент ниже" className={buttonClass} disabled={!next} onClick={() => next && onMoveNode(location.node.id, { kind: "after", nodeID: next.id })}>Ниже</button>
-        <button type="button" aria-label="Вложить выбранный элемент в предыдущий контейнер" className={buttonClass} disabled={!previous || !acceptsChildren(previous)} onClick={() => previous && onMoveNode(location.node.id, { kind: "inside", parentID: previous.id })}>Вложить</button>
+        <button type="button" aria-label="Вложить выбранный элемент в предыдущий контейнер" className={buttonClass} disabled={!previous || !defaultDropTarget(previous)} onClick={() => { const target = previous ? defaultDropTarget(previous) : null; if (target) onMoveNode(location.node.id, target); }}>Вложить</button>
         <button type="button" aria-label="Вынести выбранный элемент на уровень выше" className={buttonClass} disabled={!location.parentID} onClick={() => location.parentID && onMoveNode(location.node.id, { kind: "after", nodeID: location.parentID })}>Вынести</button>
         <button type="button" aria-label="Переместить выбранный элемент на верхний уровень" className={`${buttonClass} col-span-2`} disabled={!location.parentID} onClick={() => onMoveNode(location.node.id, { kind: "root" })}>На верхний уровень</button>
         <label htmlFor="layer-container-destination" className="col-span-2 space-y-1 text-xs text-neutral-700">
@@ -326,7 +395,11 @@ function LayerActions({
           aria-label="Переместить выбранный элемент внутрь выбранного контейнера"
           className={`${buttonClass} col-span-2`}
           disabled={!validDestinationID}
-          onClick={() => validDestinationID && onMoveNode(location.node.id, { kind: "inside", parentID: validDestinationID })}
+          onClick={() => {
+            const target = containers.find((container) => container.id === validDestinationID);
+            const placement = target ? defaultDropTarget(target) : null;
+            if (placement) onMoveNode(location.node.id, placement);
+          }}
         >
           Переместить внутрь
         </button>
@@ -337,85 +410,163 @@ function LayerActions({
   );
 }
 
-function dimensionToCSS(value: Dimension | undefined, fallback: Dimension): string {
-  const dimension = value ?? fallback;
-  if (dimension.unit === "vw") return `${dimension.value}cqw`;
-  if (dimension.unit === "vh") return `${dimension.value}cqh`;
-  return `${dimension.value}${dimension.unit}`;
+function dimensionToCSS(value: Dimension | undefined): string | undefined {
+  if (!value) return undefined;
+  if (value.unit === "vw") return `${value.value}cqw`;
+  if (value.unit === "vh") return `${value.value}cqh`;
+  return `${value.value}${value.unit}`;
+}
+
+type CanvasFlow = "block" | "flex-row" | "flex-column" | "grid";
+
+function flowStyle(node: PageNode, empty: boolean): CSSProperties {
+  const isGrid = node.type === "grid";
+  const columns = typeof node.props?.columns === "number" && Number.isFinite(node.props.columns)
+    ? Math.max(1, Math.min(12, Math.round(node.props.columns)))
+    : 2;
+  const padding = node.layout.padding;
+  return {
+    display: isGrid ? "grid" : "flex",
+    flexDirection: isGrid ? undefined : node.layout.direction ?? "column",
+    flexWrap: !isGrid && node.layout.direction === "row" ? "wrap" : undefined,
+    gridTemplateColumns: isGrid ? `repeat(${columns}, minmax(0, 1fr))` : undefined,
+    gridAutoRows: isGrid ? "minmax(3rem, auto)" : undefined,
+    gap: dimensionToCSS(node.layout.gap) ?? "1em",
+    paddingTop: dimensionToCSS(padding?.top) ?? "1em",
+    paddingRight: dimensionToCSS(padding?.right) ?? "1em",
+    paddingBottom: dimensionToCSS(padding?.bottom) ?? "1em",
+    paddingLeft: dimensionToCSS(padding?.left) ?? "1em",
+    alignItems: node.layout.alignItems === "start" ? "flex-start" : node.layout.alignItems === "end" ? "flex-end" : node.layout.alignItems ?? "stretch",
+    justifyContent: node.layout.justifyContent === "start" ? "flex-start" : node.layout.justifyContent === "end" ? "flex-end" : node.layout.justifyContent ?? "flex-start",
+    minWidth: 0,
+    minHeight: empty ? "3rem" : undefined,
+  };
+}
+
+function CanvasSlot({
+  parent,
+  slot,
+  groupType,
+  groupID,
+  selectedNodeID,
+  onSelect,
+  onDropPayload,
+  onAddGroup,
+}: {
+  parent: PageNode;
+  slot: ComponentSlotDefinition;
+  groupType?: string;
+  groupID?: string;
+  selectedNodeID: string;
+  onSelect: (id: string) => void;
+  onDropPayload: (payload: PageDragPayload, target: NodeDropTarget) => void;
+  onAddGroup: (nodeID: string, groupType: string) => void;
+}) {
+  const [isDropTarget, setIsDropTarget] = useState(false);
+  const children = parent.children.filter((child) =>
+    child.slot === slot.id && child.groupType === groupType && child.groupId === groupID,
+  );
+  const empty = children.length === 0;
+  const placement: NodeDropTarget = { kind: "inside", parentID: parent.id, slotID: slot.id, groupType, groupID };
+  const style: CSSProperties = parent.type === "flex" || parent.type === "grid"
+    ? flowStyle(parent, empty)
+    : { display: "flex", flexDirection: "column", gap: "0.5em", minWidth: 0 };
+
+  function handleDragOver(event: DragEvent<HTMLDivElement>) {
+    if (!hasPageDragPayload(event.dataTransfer) || !acceptsPlacement(parent, { slotID: slot.id, groupType, groupID })) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDropTarget(true);
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    const payload = readPageDragPayload(event.dataTransfer);
+    if (!payload || !acceptsPlacement(parent, { slotID: slot.id, groupType, groupID })) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setIsDropTarget(false);
+    onDropPayload(payload, placement);
+  }
+
+  const parentFlow: CanvasFlow = parent.type === "grid"
+    ? "grid"
+    : parent.type === "flex"
+      ? parent.layout.direction === "row" ? "flex-row" : "flex-column"
+      : "block";
+
+  return (
+    <div
+      data-slot={slot.id}
+      data-group-type={groupType}
+      data-group-id={groupID}
+      onDragOver={handleDragOver}
+      onDragLeave={(event) => {
+        if (dragLeftTarget(event)) setIsDropTarget(false);
+      }}
+      onDrop={handleDrop}
+      style={style}
+      className={`${empty ? "min-w-0 rounded-sm border border-dashed border-neutral-400 bg-neutral-50" : "min-w-0"} ${isDropTarget ? "outline outline-2 outline-neutral-800 outline-offset-1" : ""}`}
+    >
+      {children.map((child) => (
+        <CanvasNode key={child.id} node={child} parentFlow={parentFlow} selectedNodeID={selectedNodeID} onSelect={onSelect} onDropPayload={onDropPayload} onAddGroup={onAddGroup} />
+      ))}
+      {empty ? (
+        <div className="grid min-h-12 place-items-center px-2 py-2 text-center text-xs text-neutral-600">
+          <span>{slot.label} · перетащите элемент сюда</span>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 function CanvasNode({
   node,
-  parentAutoLayout,
+  parentFlow,
   selectedNodeID,
   onSelect,
   onDropPayload,
+  onAddGroup,
 }: {
   node: PageNode;
-  parentAutoLayout: boolean;
+  parentFlow: CanvasFlow;
   selectedNodeID: string;
   onSelect: (id: string) => void;
   onDropPayload: (payload: PageDragPayload, target: NodeDropTarget) => void;
+  onAddGroup: (nodeID: string, groupType: string) => void;
 }) {
   const [dropPlacement, setDropPlacement] = useState<DropPlacement | null>(null);
   const definition = getComponentDefinition(node.type);
   const selected = selectedNodeID === node.id;
-  const nodeHeight = dimensionToCSS(node.layout.height, { value: 10, unit: "em" });
+  const nodeProps = node.props ?? {};
+  const hasComposition = Boolean(definition && (definition.slots.length > 0 || definition.groups.length > 0));
+  const isLayoutContainer = node.type === "flex" || node.type === "grid";
+  const width = dimensionToCSS(node.layout.width)
+    ?? (definition?.defaultWidth === "fill" && parentFlow !== "flex-row" && parentFlow !== "grid" ? "100%" : undefined);
   const nodeStyle: CSSProperties = {
-    position: parentAutoLayout ? "relative" : "absolute",
-    left: parentAutoLayout ? undefined : dimensionToCSS(node.layout.x, { value: 0, unit: "%" }),
-    top: parentAutoLayout ? undefined : dimensionToCSS(node.layout.y, { value: 0, unit: "em" }),
-    width: dimensionToCSS(node.layout.width, { value: 100, unit: "%" }),
-    height: node.layout.autoLayout ? "auto" : nodeHeight,
-    minHeight: node.layout.autoLayout ? nodeHeight : undefined,
-    flexShrink: 0,
+    position: "relative",
+    width,
+    height: dimensionToCSS(node.layout.height),
+    minHeight: isLayoutContainer && !node.layout.height ? "3rem" : undefined,
+    flex: parentFlow === "flex-row" && !node.layout.width && definition?.defaultWidth === "fill" ? "1 1 0" : undefined,
+    flexShrink: parentFlow === "flex-row" && node.layout.width ? 0 : undefined,
+    justifySelf: parentFlow === "grid" ? "stretch" : undefined,
+    boxSizing: "border-box",
+    maxWidth: "100%",
   };
-  const childLayoutStyle: CSSProperties = node.layout.autoLayout
-    ? {
-        position: "relative",
-        display: "flex",
-        flex: "1 1 auto",
-        flexDirection: node.layout.direction ?? "column",
-        flexWrap: node.layout.direction === "row" ? "wrap" : "nowrap",
-        gap: dimensionToCSS(node.layout.gap, { value: 1, unit: "em" }),
-        paddingTop: dimensionToCSS(node.layout.padding?.top, { value: 1, unit: "em" }),
-        paddingRight: dimensionToCSS(node.layout.padding?.right, { value: 1, unit: "em" }),
-        paddingBottom: dimensionToCSS(node.layout.padding?.bottom, { value: 1, unit: "em" }),
-        paddingLeft: dimensionToCSS(node.layout.padding?.left, { value: 1, unit: "em" }),
-        alignItems: node.layout.alignItems === "start" ? "flex-start" : node.layout.alignItems === "end" ? "flex-end" : node.layout.alignItems ?? "stretch",
-        justifyContent: node.layout.justifyContent === "start" ? "flex-start" : node.layout.justifyContent === "end" ? "flex-end" : node.layout.justifyContent ?? "flex-start",
-        minHeight: "4rem",
-        minWidth: 0,
-      }
-    : {
-        position: "relative",
-        flex: "1 1 auto",
-        minHeight: "4rem",
-        minWidth: 0,
-      };
-
-  function handleInsideDragOver(event: DragEvent<HTMLDivElement>) {
-    if (!hasPageDragPayload(event.dataTransfer) || !acceptsChildren(node)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    setDropPlacement("inside");
-  }
-
-  function handleInsideDrop(event: DragEvent<HTMLDivElement>) {
-    const payload = readPageDragPayload(event.dataTransfer);
-    if (!payload || !acceptsChildren(node)) return;
-    event.preventDefault();
-    event.stopPropagation();
-    setDropPlacement(null);
-    onDropPayload(payload, { kind: "inside", parentID: node.id });
-  }
 
   return (
     <article
       draggable
+      tabIndex={0}
+      aria-label={`${definition?.displayName ?? node.type}${selected ? ", выбран" : ""}`}
       style={nodeStyle}
       onClick={(event) => {
         event.stopPropagation();
+        onSelect(node.id);
+      }}
+      onKeyDown={(event) => {
+        if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
+        event.preventDefault();
         onSelect(node.id);
       }}
       onDragStart={(event) => {
@@ -443,43 +594,35 @@ function CanvasNode({
         setDropPlacement(null);
         onDropPayload(payload, target);
       }}
-      className={`flex min-w-0 flex-col cursor-grab rounded-md border p-2 active:cursor-grabbing ${selected ? "border-neutral-900 ring-1 ring-neutral-900" : "border-neutral-300"} ${dropPlacementClass(dropPlacement)}`}
+      className={`flex min-w-0 flex-col cursor-grab rounded-md active:cursor-grabbing ${selected ? "ring-1 ring-neutral-900" : ""} ${dropPlacementClass(dropPlacement)}`}
     >
-      <div className="mb-2 flex min-h-11 items-center justify-between gap-2 px-1">
-        <span className="min-w-0 truncate text-xs font-medium text-neutral-800">{definition?.displayName ?? node.type}</span>
-        <button
-          type="button"
-          onClick={(event) => {
-            event.stopPropagation();
-            onSelect(node.id);
-          }}
-          aria-pressed={selected}
-          className="min-h-11 shrink-0 rounded-sm px-2 text-xs font-medium text-neutral-900 underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
-        >
-          {selected ? "Выбран" : "Выбрать"}
-        </button>
-      </div>
-      <WireframePreview componentId={node.type} properties={node.props} />
-      {node.children.length > 0 || acceptsChildren(node) ? (
-        <div
-          onDragOver={handleInsideDragOver}
-          onDragLeave={(event) => {
-            if (dragLeftTarget(event)) setDropPlacement(null);
-          }}
-          onDrop={handleInsideDrop}
-          style={childLayoutStyle}
-          className={`mt-3 rounded border border-dashed border-neutral-300 ${dropPlacement === "inside" ? "bg-neutral-100 text-neutral-950" : "text-neutral-600"}`}
-        >
-          {node.children.map((child) => (
-            <CanvasNode key={child.id} node={child} parentAutoLayout={node.layout.autoLayout} selectedNodeID={selectedNodeID} onSelect={onSelect} onDropPayload={onDropPayload} />
+      {hasComposition && definition ? (
+        <div className={`flex min-w-0 flex-col gap-2 ${isLayoutContainer ? "" : node.type === "card" ? "rounded-md border border-neutral-300 bg-white p-3" : ""}`}>
+          {definition.slots.map((slot) => (
+            <CanvasSlot key={slot.id} parent={node} slot={slot} selectedNodeID={selectedNodeID} onSelect={onSelect} onDropPayload={onDropPayload} onAddGroup={onAddGroup} />
           ))}
-          {acceptsChildren(node) && node.children.length === 0 ? (
-            <div className="grid min-h-11 flex-1 place-items-center px-2 py-2 text-center text-xs">
-              Перетащите компонент или слой сюда, чтобы вложить
-            </div>
-          ) : null}
+          {definition.groups.map((group: ComponentGroupDefinition) => {
+            const instances = node.groups?.[group.id] ?? [];
+            return (
+              <div key={group.id} data-group-type={group.id} className={`flex min-w-0 gap-2 ${["tabs", "items", "pages", "options"].includes(group.id) ? "flex-row flex-wrap" : "flex-col"}`}>
+                {instances.length > 0 ? instances.map((instance) => (
+                  <div key={instance.id} data-group-id={instance.id} className={`flex min-w-0 gap-2 ${group.slots.length > 1 ? "flex-col" : "flex-1"}`}>
+                    {group.slots.map((slot) => (
+                      <CanvasSlot key={slot.id} parent={node} slot={slot} groupType={group.id} groupID={instance.id} selectedNodeID={selectedNodeID} onSelect={onSelect} onDropPayload={onDropPayload} onAddGroup={onAddGroup} />
+                    ))}
+                  </div>
+                )) : (
+                  <button type="button" onClick={() => onAddGroup(node.id, group.id)} className="grid min-h-12 min-w-0 flex-1 place-items-center rounded-sm border border-dashed border-neutral-400 bg-neutral-50 px-2 py-2 text-center text-xs text-neutral-600 hover:border-neutral-700 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+                    Добавить: {group.label}
+                  </button>
+                )}
+              </div>
+            );
+          })}
         </div>
-      ) : null}
+      ) : (
+        <WireframePreview componentId={node.type} properties={nodeProps} showLabel={false} />
+      )}
     </article>
   );
 }
@@ -494,6 +637,8 @@ export function HomePage() {
   const [isPageListLoading, setIsPageListLoading] = useState(true);
   const [isPageLoading, setIsPageLoading] = useState(Boolean(route.pageID));
   const [isCreatingPage, setIsCreatingPage] = useState(false);
+  const [isRenameDialogOpen, setIsRenameDialogOpen] = useState(false);
+  const [renameDraft, setRenameDraft] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<PageConnectionStatus>("disconnected");
   const [mcpEnabled, setMCPEnabled] = useState<boolean | null>(null);
@@ -702,6 +847,58 @@ export function HomePage() {
     }
   }
 
+  function handleRenamePage() {
+    const current = pageRef.current;
+    if (!current) return;
+    setRenameDraft(current.name);
+    setIsRenameDialogOpen(true);
+  }
+
+  function submitRenamePage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const current = pageRef.current;
+    if (!current) return;
+    const name = renameDraft.trim();
+    if (!name || name === current.name) return;
+
+    setIsSaving(true);
+    const targetPageID = current.id;
+    const saveRename = async () => {
+      const latest = pageRef.current;
+      if (!latest || latest.id !== targetPageID) return;
+      const nextPage: PageDocument = { ...latest, name };
+      pageRef.current = nextPage;
+      setPage(nextPage);
+      setIsSaving(true);
+      setError("");
+      try {
+        const session = pageRealtimeRef.current;
+        if (!session) throw new Error("Канал страницы отключён. Дождитесь переподключения и повторите действие.");
+        const { page: savedPage } = await session.save(nextPage);
+        if (pageRef.current?.id === targetPageID && pageRef.current.revision <= savedPage.revision) {
+          pageRef.current = savedPage;
+          setPage(savedPage);
+        }
+        setPages((currentPages) => currentPages
+          .map((summary) => summary.id === savedPage.id
+            ? { id: savedPage.id, name: savedPage.name, updatedAt: savedPage.updatedAt }
+            : summary)
+          .sort((left, right) => left.name.localeCompare(right.name)));
+        setAnnouncement(`Прототип переименован: ${savedPage.name}`);
+        setIsRenameDialogOpen(false);
+      } catch (cause) {
+        if (pageRef.current?.id === targetPageID && pageRef.current.name === name) {
+          pageRef.current = latest;
+          setPage(latest);
+        }
+        setError(cause instanceof Error ? cause.message : "Не удалось переименовать прототип");
+      } finally {
+        setIsSaving(false);
+      }
+    };
+    saveQueue.current = saveQueue.current.then(saveRename, saveRename);
+  }
+
   function enqueuePageMutation(mutate: PageNodeMutation, noChangeAnnouncement: string) {
     const targetPageID = pageRef.current?.id;
     if (!targetPageID) return;
@@ -766,15 +963,24 @@ export function HomePage() {
         id: nodeID,
         type: definition.id,
         props: createDefaultProps(definition),
-        layout: {
-          width: { value: 100, unit: "%" },
-          height: { value: 10, unit: "em" },
-          autoLayout: false,
-        },
+        layout: definition.id === "flex" || definition.id === "grid"
+          ? {
+              ...(definition.id === "flex" ? { direction: "column" as const } : {}),
+              gap: { value: 1, unit: "em" },
+              padding: {
+                top: { value: 1, unit: "em" },
+                right: { value: 1, unit: "em" },
+                bottom: { value: 1, unit: "em" },
+                left: { value: 1, unit: "em" },
+              },
+              alignItems: "stretch",
+              justifyContent: "start",
+            }
+          : {},
         children: [],
       };
       enqueuePageMutation((current) => {
-        const nodes = insertPageNode(current.nodes, node, target, acceptsChildren);
+        const nodes = insertPageNode(current.nodes, node, target, acceptsPlacement);
         return nodes ? {
           nodes,
           selectedNodeID: nodeID,
@@ -785,7 +991,7 @@ export function HomePage() {
     }
 
     enqueuePageMutation((current) => {
-      const nodes = movePageNode(current.nodes, payload.id, target, acceptsChildren);
+      const nodes = movePageNode(current.nodes, payload.id, target, acceptsPlacement);
       return nodes ? { nodes, selectedNodeID: payload.id, announcement: "Элемент перемещён и сохранён" } : null;
     }, "Перенос не выполнен: выберите другое место.");
   }
@@ -827,7 +1033,7 @@ export function HomePage() {
   function updateNodeProperty(nodeID: string, property: string, value: string | number | boolean) {
     enqueuePageMutation((current) => {
       const location = findNodeLocation(current.nodes, nodeID);
-      if (!location || location.node.props[property] === value) return null;
+      if (!location || location.node.props?.[property] === value) return null;
       const nodes = updatePageNode(current.nodes, nodeID, (node) => ({
         ...node,
         props: { ...node.props, [property]: value },
@@ -836,23 +1042,55 @@ export function HomePage() {
     }, "Свойство не изменилось.");
   }
 
-  function toggleNodeAutoLayout(nodeID: string, autoLayout: boolean) {
-    const current = pageRef.current;
-    const location = current ? findNodeLocation(current.nodes, nodeID) : null;
-    if (!location || location.node.layout.autoLayout === autoLayout) return;
-    if (autoLayout && location.node.children.some((child) => child.layout.x !== undefined || child.layout.y !== undefined)) {
-      const confirmed = window.confirm(
-        "Включение Auto Layout очистит свободные координаты x/y вложенных элементов. Ширина, высота, их единицы и настройки layout сохранятся. Продолжить?",
-      );
-      if (!confirmed) return;
-    }
-    enqueuePageMutation((latest) => {
-      const nodes = setPageNodeAutoLayout(latest.nodes, nodeID, autoLayout);
-      return nodes ? {
-        nodes,
-        announcement: autoLayout ? "Auto Layout включён" : "Auto Layout выключен",
-      } : null;
-    }, "Слой уже удалён.");
+  function addNodeGroup(nodeID: string, groupType: string) {
+    enqueuePageMutation((current) => {
+      const location = findNodeLocation(current.nodes, nodeID);
+      const definition = location && getComponentDefinition(location.node.type);
+      const group = definition?.groups.find((candidate) => candidate.id === groupType);
+      if (!location || !group) return null;
+      const instanceID = crypto.randomUUID();
+      const nodes = updatePageNode(current.nodes, nodeID, (node) => ({
+        ...node,
+        groups: { ...node.groups, [groupType]: [...(node.groups?.[groupType] ?? []), { id: instanceID }] },
+      }));
+      return nodes ? { nodes, announcement: `${group.label}: добавлен элемент` } : null;
+    }, "Не удалось добавить элемент группы.");
+  }
+
+  function deleteNodeGroup(nodeID: string, groupType: string, groupID: string) {
+    enqueuePageMutation((current) => {
+      const location = findNodeLocation(current.nodes, nodeID);
+      if (!location?.node.groups?.[groupType]?.some((group) => group.id === groupID)) return null;
+      const nodes = updatePageNode(current.nodes, nodeID, (node) => {
+        const nextGroups = { ...node.groups };
+        const remaining = (nextGroups[groupType] ?? []).filter((group) => group.id !== groupID);
+        if (remaining.length > 0) nextGroups[groupType] = remaining;
+        else delete nextGroups[groupType];
+        return {
+          ...node,
+          groups: nextGroups,
+          children: node.children.filter((child) => child.groupType !== groupType || child.groupId !== groupID),
+        };
+      });
+      return nodes ? { nodes, announcement: "Элемент группы и его содержимое удалены" } : null;
+    }, "Элемент группы уже удалён.");
+  }
+
+  function moveNodeGroup(nodeID: string, groupType: string, groupID: string, offset: -1 | 1) {
+    enqueuePageMutation((current) => {
+      const location = findNodeLocation(current.nodes, nodeID);
+      const groups = location?.node.groups?.[groupType];
+      const index = groups?.findIndex((group) => group.id === groupID) ?? -1;
+      const target = index + offset;
+      if (!location || !groups || index < 0 || target < 0 || target >= groups.length) return null;
+      const reordered = [...groups];
+      [reordered[index], reordered[target]] = [reordered[target]!, reordered[index]!];
+      const nodes = updatePageNode(current.nodes, nodeID, (node) => ({
+        ...node,
+        groups: { ...node.groups, [groupType]: reordered },
+      }));
+      return nodes ? { nodes, announcement: "Порядок элементов группы обновлён" } : null;
+    }, "Не удалось изменить порядок группы.");
   }
 
   function handleCanvasDragOver(event: DragEvent<HTMLElement>) {
@@ -871,19 +1109,55 @@ export function HomePage() {
 
   const selectedLocation = page && selectedNodeID ? findNodeLocation(page.nodes, selectedNodeID) : null;
   const selectedNode = selectedLocation?.node ?? null;
-  const selectedParent = page && selectedLocation?.parentID ? findNodeLocation(page.nodes, selectedLocation.parentID)?.node ?? null : null;
   const canvasPreset = canvasPresets.find((preset) => preset.id === canvasPresetID) ?? canvasPresets[0];
   const routePageMissingFromList = route.pageID && page && !pages.some((summary) => summary.id === route.pageID);
+  const canvasPresetControls = (
+    <>
+      <div role="group" aria-label="Размер холста" className="inline-flex rounded-md border border-neutral-300 bg-white p-1">
+        {canvasPresets.map((preset) => {
+          const active = preset.id === canvasPresetID;
+          return (
+            <button
+              key={preset.id}
+              type="button"
+              aria-label={`${preset.label}: ${preset.width} на ${preset.height} пикселей`}
+              aria-pressed={active}
+              onClick={() => setCanvasPresetID(preset.id)}
+              className={`min-h-11 min-w-16 cursor-pointer rounded-sm px-2 py-1 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${active ? "bg-neutral-950 font-medium text-white" : "text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950"}`}
+            >
+              <span className="block">{preset.label}</span>
+              <span className={`mt-0.5 block text-[10px] ${active ? "text-neutral-300" : "text-neutral-500"}`}>{preset.width}×{preset.height}</span>
+            </button>
+          );
+        })}
+      </div>
+      <span className="shrink-0 text-xs text-neutral-600">{countPageNodes(page?.nodes ?? [])} элементов</span>
+    </>
+  );
 
   return (
-    <div className="min-h-screen bg-neutral-100 text-neutral-950">
-      <header className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-neutral-300 bg-white px-3 py-2 sm:flex-nowrap sm:px-5">
+    <div className="flex h-dvh flex-col overflow-hidden bg-neutral-100 text-neutral-950">
+      <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-neutral-300 bg-white px-3 py-2 sm:flex-nowrap sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex size-7 shrink-0 items-center justify-center border border-neutral-900 text-xs font-bold">S</span>
           <span className="shrink-0 text-sm font-semibold tracking-tight">Sketchbox</span>
           <span className="hidden border-l border-neutral-300 pl-3 text-sm text-neutral-600 lg:inline">Редактор прототипов</span>
         </div>
         <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-initial">
+          {page ? (
+            <button
+              type="button"
+              onClick={handleRenamePage}
+              disabled={isSaving || connectionStatus !== "connected"}
+              aria-label="Переименовать"
+              title="Переименовать"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-neutral-300 text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="m15 5 4 4M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z" />
+              </svg>
+            </button>
+          ) : null}
           <label htmlFor="page-select" className="sr-only">Открыть страницу</label>
           <select
             id="page-select"
@@ -900,9 +1174,17 @@ export function HomePage() {
             type="button"
             onClick={handleCreatePage}
             disabled={isCreatingPage || isPageListLoading}
-            className="min-h-11 shrink-0 rounded-md border border-neutral-900 bg-neutral-950 px-3 text-sm font-medium text-white hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
+            aria-label={isCreatingPage ? "Создаём страницу" : "Новая страница"}
+            title="Новая страница"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-neutral-900 bg-neutral-950 text-white hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
           >
-            {isCreatingPage ? "Создаём…" : "Новая страница"}
+            {isCreatingPage ? (
+              <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+            ) : (
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+            )}
           </button>
         </div>
         <span role="status" aria-live="polite" className="w-full text-right text-xs text-neutral-600 sm:w-auto">
@@ -911,8 +1193,8 @@ export function HomePage() {
       </header>
 
       {page ? (
-        <section aria-label="Активность и действия страницы" className="flex flex-wrap items-center justify-between gap-3 border-b border-neutral-300 bg-white px-3 py-2 sm:px-5">
-          <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-neutral-700">
+        <section aria-label="Активность и действия страницы" className="grid shrink-0 grid-cols-1 items-center gap-2 border-b border-neutral-300 bg-white px-3 py-2 sm:px-5 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-wrap items-center justify-center gap-2 text-xs text-neutral-700 md:justify-self-start">
             <span className="font-medium">MCP</span>
             <button
               type="button"
@@ -937,7 +1219,10 @@ export function HomePage() {
               {isChangingMCP ? "переключение…" : mcpEnabled === null ? "проверяется…" : mcpEnabled ? "включён" : "отключён"}
             </span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center justify-center gap-3">
+            {canvasPresetControls}
+          </div>
+          <div className="flex items-center justify-center gap-2 md:justify-self-end">
             <button
               type="button"
               onClick={handleUndo}
@@ -988,10 +1273,10 @@ export function HomePage() {
         </div>
       ) : null}
 
-      <div className="grid min-h-[calc(100vh-3.5rem)] grid-cols-1 md:grid-cols-[16rem_minmax(0,1fr)_18rem]">
+      <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[16rem_minmax(0,1fr)_18rem] md:overflow-hidden">
         <aside
           aria-label="Каталог компонентов и слои"
-          className="max-h-[55vh] overflow-y-auto border-b border-neutral-300 bg-white p-4 md:sticky md:top-14 md:h-[calc(100vh-3.5rem)] md:max-h-none md:border-b-0 md:border-r"
+          className="max-h-[55vh] overflow-y-auto border-b border-neutral-300 bg-white p-4 md:sticky md:top-0 md:h-full md:max-h-none md:border-b-0 md:border-r"
         >
           {page ? (
             <div className="space-y-6">
@@ -1025,74 +1310,41 @@ export function HomePage() {
           )}
         </aside>
 
-        <main className="flex min-h-[22rem] min-w-0 items-start justify-center bg-neutral-100 p-4 sm:p-5 md:p-8">
-          <section
-            aria-labelledby="canvas-title"
-            onDragOver={handleCanvasDragOver}
-            onDragLeave={(event) => {
-              if (dragLeftTarget(event)) setRootDropActive(false);
-            }}
-            onDrop={handleCanvasDrop}
-            className={`min-h-80 w-full min-w-0 border border-dashed bg-white p-4 sm:p-5 md:p-8 ${rootDropActive ? "border-neutral-950 ring-2 ring-neutral-300" : "border-neutral-400"}`}
-          >
+        <main className="relative h-full min-h-0 min-w-0 overflow-auto bg-neutral-100">
             {isPageLoading ? (
-              <div className="grid min-h-64 place-items-center text-sm text-neutral-600" role="status">Загружаем страницу…</div>
+            <div className="grid min-h-64 w-full place-items-center text-sm text-neutral-600" role="status">Загружаем страницу…</div>
             ) : page ? (
-              <div className="w-full">
-                <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-neutral-200 pb-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Холст</p>
-                    <h1 id="canvas-title" className="mt-1 truncate text-lg font-semibold tracking-tight">{page.name}</h1>
-                    <p className="mt-1 text-[11px] leading-4 text-neutral-500">У всех устройств одно дерево слоёв и общие значения layout.</p>
-                  </div>
-                  <div className="flex min-w-0 flex-wrap items-center gap-3">
-                    <div role="group" aria-label="Размер холста" className="inline-flex rounded-md border border-neutral-300 bg-white p-1">
-                      {canvasPresets.map((preset) => {
-                        const active = preset.id === canvasPresetID;
-                        return (
-                          <button
-                            key={preset.id}
-                            type="button"
-                            aria-label={`${preset.label}: ${preset.width} на ${preset.height} пикселей`}
-                            aria-pressed={active}
-                            onClick={() => setCanvasPresetID(preset.id)}
-                            className={`min-h-11 min-w-16 cursor-pointer rounded-sm px-2 py-1 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${active ? "bg-neutral-950 font-medium text-white" : "text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950"}`}
-                          >
-                            <span className="block">{preset.label}</span>
-                            <span className={`mt-0.5 block text-[10px] ${active ? "text-neutral-300" : "text-neutral-500"}`}>{preset.width}×{preset.height}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <span className="shrink-0 text-xs text-neutral-600">{countPageNodes(page.nodes)} элементов</span>
-                  </div>
-                </div>
+              <div
+                role="region"
+                aria-label={`${canvasPreset.label}, холст ${canvasPreset.width} на ${canvasPreset.height} пикселей`}
+                onDragOver={handleCanvasDragOver}
+                onDragLeave={(event) => {
+                  if (dragLeftTarget(event)) setRootDropActive(false);
+                }}
+                onDrop={handleCanvasDrop}
+                className={`min-h-full min-w-full bg-neutral-100 p-3 ${rootDropActive ? "ring-2 ring-neutral-300" : ""}`}
+              >
                 <div
-                  className="w-full overflow-auto rounded-sm border border-neutral-300 bg-neutral-100 p-3"
-                  style={{ height: "68vh", minHeight: "28rem", maxHeight: "calc(100vh - 12rem)" }}
+                  className={`relative mx-auto border bg-white ${rootDropActive ? "border-neutral-950" : "border-neutral-300"}`}
+                  style={{ width: canvasPreset.width, height: canvasPreset.height, containerType: "size" }}
                 >
-                  <div
-                    role="region"
-                    aria-label={`${canvasPreset.label}, холст ${canvasPreset.width} на ${canvasPreset.height} пикселей`}
-                    className="relative mx-auto border border-neutral-300 bg-white"
-                    style={{ width: canvasPreset.width, height: canvasPreset.height, containerType: "size" }}
-                  >
                     {page.nodes.length === 0 ? (
-                      <div className="absolute inset-0 grid place-items-center px-4 text-center">
+                      <div className="pointer-events-none absolute inset-0 z-0 grid place-items-center px-4 text-center">
                         <div className="max-w-md">
                           <h2 className="text-xl font-semibold tracking-tight">Пустая страница</h2>
                           <p className="mt-2 text-sm leading-6 text-neutral-600">Нажмите компонент в каталоге или перетащите его сюда. Изменения сохраняются в локальный JSON документа.</p>
                         </div>
                       </div>
                     ) : null}
-                    {page.nodes.map((node) => (
-                      <CanvasNode key={node.id} node={node} parentAutoLayout={false} selectedNodeID={selectedNodeID} onSelect={selectNode} onDropPayload={handlePageDrop} />
-                    ))}
-                  </div>
+                    <div className="relative z-10 flex min-h-full flex-col items-start gap-4 p-4">
+                      {page.nodes.map((node) => (
+                        <CanvasNode key={node.id} node={node} parentFlow="block" selectedNodeID={selectedNodeID} onSelect={selectNode} onDropPayload={handlePageDrop} onAddGroup={addNodeGroup} />
+                      ))}
+                    </div>
                 </div>
               </div>
             ) : route.valid && !route.pageID ? (
-              <div className="grid min-h-64 place-items-center px-4 text-center">
+              <div className="grid min-h-64 w-full place-items-center border border-dashed border-neutral-400 bg-white px-4 text-center">
                 <div className="max-w-md">
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Sketchbox</p>
                   <h1 id="canvas-title" className="mt-3 text-2xl font-semibold tracking-tight">Начните прототип</h1>
@@ -1100,28 +1352,76 @@ export function HomePage() {
                 </div>
               </div>
             ) : (
-              <div className="grid min-h-64 place-items-center px-4 text-center">
+              <div className="grid min-h-64 w-full place-items-center border border-dashed border-neutral-400 bg-white px-4 text-center">
                 <div>
                   <h1 id="canvas-title" className="text-xl font-semibold">Не удалось открыть страницу</h1>
                   <p className="mt-2 text-sm text-neutral-600">Проверьте адрес или выберите страницу в верхней панели.</p>
                 </div>
               </div>
             )}
-          </section>
           <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
         </main>
 
-        <aside aria-label="Инспектор страницы" className="max-h-[55vh] overflow-y-auto border-t border-neutral-300 bg-white p-4 md:sticky md:top-14 md:h-[calc(100vh-3.5rem)] md:max-h-none md:border-l md:border-t-0">
+        <aside aria-label="Инспектор страницы" className="max-h-[55vh] overflow-y-auto border-t border-neutral-300 bg-white p-4 md:sticky md:top-0 md:h-full md:max-h-none md:border-l md:border-t-0">
           <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-600">Инспектор</h2>
           <PageInspector
             node={selectedNode}
-            parentAutoLayout={Boolean(selectedParent?.layout.autoLayout)}
             onUpdateLayout={updateNodeLayout}
-            onToggleAutoLayout={toggleNodeAutoLayout}
             onUpdateProperty={updateNodeProperty}
+            onAddGroup={addNodeGroup}
+            onDeleteGroup={deleteNodeGroup}
+            onMoveGroup={moveNodeGroup}
           />
         </aside>
       </div>
+      {isRenameDialogOpen && page ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/40 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !isSaving) setIsRenameDialogOpen(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !isSaving) setIsRenameDialogOpen(false);
+          }}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rename-dialog-title"
+            onSubmit={submitRenamePage}
+            className="w-full max-w-md rounded-lg border border-neutral-300 bg-white p-5 shadow-xl"
+          >
+            <h2 id="rename-dialog-title" className="text-lg font-semibold">Переименовать прототип</h2>
+            <label htmlFor="rename-page-name" className="mt-4 block text-sm font-medium text-neutral-700">Название</label>
+            <input
+              id="rename-page-name"
+              autoFocus
+              required
+              value={renameDraft}
+              onChange={(event) => setRenameDraft(event.target.value)}
+              disabled={isSaving}
+              className="mt-1 min-h-11 w-full rounded-md border border-neutral-300 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:bg-neutral-100"
+            />
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsRenameDialogOpen(false)}
+                disabled={isSaving}
+                className="min-h-11 rounded-md border border-neutral-300 px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:opacity-50"
+              >
+                Отмена
+              </button>
+              <button
+                type="submit"
+                disabled={isSaving || !renameDraft.trim()}
+                className="min-h-11 rounded-md bg-neutral-950 px-3 text-sm font-medium text-white hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:opacity-50"
+              >
+                {isSaving ? "Сохраняем…" : "Сохранить"}
+              </button>
+            </div>
+          </form>
+        </div>
+      ) : null}
     </div>
   );
 }

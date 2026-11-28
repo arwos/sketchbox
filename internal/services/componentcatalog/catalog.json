@@ -1,11 +1,15 @@
 {
   "snapshot": {
-    "version": 1,
+    "version": 2,
     "source": "https://ui.shadcn.com/docs/components",
     "capturedAt": "2026-11-27",
     "scope": "All Components section; AI Elements patterns, blocks, and community registry items are excluded."
   },
   "categories": [
+    {
+      "id": "layout-blocks",
+      "displayName": "Layout Blocks"
+    },
     {
       "id": "actions",
       "displayName": "Actions"
@@ -46,14 +50,6 @@
       "category": "layout",
       "properties": [
         {
-          "key": "itemCount",
-          "label": "Items",
-          "type": "number",
-          "defaultValue": 3,
-          "min": 1,
-          "max": 8
-        },
-        {
           "key": "expandedIndex",
           "label": "Expanded item",
           "type": "number",
@@ -62,25 +58,33 @@
           "max": 7
         }
       ],
-      "acceptsChildren": true
+      "slots": [],
+      "groups": [
+        {
+          "id": "items",
+          "label": "Элементы",
+          "slots": [
+            {
+              "id": "trigger",
+              "label": "Заголовок"
+            },
+            {
+              "id": "content",
+              "label": "Содержимое"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "items",
+      "defaultWidth": "fill"
     },
     {
       "id": "alert",
       "displayName": "Alert",
       "category": "feedback",
       "properties": [
-        {
-          "key": "title",
-          "label": "Title",
-          "type": "text",
-          "defaultValue": "Heads up"
-        },
-        {
-          "key": "description",
-          "label": "Description",
-          "type": "text",
-          "defaultValue": "This is an alert message."
-        },
         {
           "key": "variant",
           "label": "Variant",
@@ -92,39 +96,50 @@
           ]
         }
       ],
-      "acceptsChildren": false
+      "slots": [
+        {
+          "id": "title",
+          "label": "Заголовок"
+        },
+        {
+          "id": "description",
+          "label": "Описание"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "description",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "alert-dialog",
       "displayName": "Alert Dialog",
       "category": "overlays",
-      "properties": [
+      "properties": [],
+      "slots": [
         {
-          "key": "title",
-          "label": "Title",
-          "type": "text",
-          "defaultValue": "Are you sure?"
+          "id": "trigger",
+          "label": "Триггер"
         },
         {
-          "key": "description",
-          "label": "Description",
-          "type": "text",
-          "defaultValue": "This action cannot be undone."
+          "id": "title",
+          "label": "Заголовок"
         },
         {
-          "key": "actionLabel",
-          "label": "Action label",
-          "type": "text",
-          "defaultValue": "Continue"
+          "id": "description",
+          "label": "Описание"
         },
         {
-          "key": "cancelLabel",
-          "label": "Cancel label",
-          "type": "text",
-          "defaultValue": "Cancel"
+          "id": "actions",
+          "label": "Действия"
         }
       ],
-      "acceptsChildren": true
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "description",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "aspect-ratio",
@@ -141,7 +156,17 @@
           "step": 0.01
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "content",
+          "label": "Содержимое"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "attachment",
@@ -172,7 +197,12 @@
           ]
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "avatar",
@@ -197,7 +227,12 @@
           ]
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fit"
     },
     {
       "id": "badge",
@@ -223,29 +258,35 @@
           ]
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fit"
     },
     {
       "id": "breadcrumb",
       "displayName": "Breadcrumb",
       "category": "navigation",
-      "properties": [
+      "properties": [],
+      "slots": [],
+      "groups": [
         {
-          "key": "itemCount",
-          "label": "Items",
-          "type": "number",
-          "defaultValue": 3,
-          "min": 1,
-          "max": 7
-        },
-        {
-          "key": "currentLabel",
-          "label": "Current page",
-          "type": "text",
-          "defaultValue": "Current page"
+          "id": "items",
+          "label": "Элементы",
+          "slots": [
+            {
+              "id": "content",
+              "label": "Содержимое"
+            }
+          ]
         }
       ],
-      "acceptsChildren": false
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "items",
+      "defaultWidth": "fill"
     },
     {
       "id": "bubble",
@@ -269,7 +310,12 @@
           ]
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "button",
@@ -317,7 +363,12 @@
           "defaultValue": false
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fit"
     },
     {
       "id": "button-group",
@@ -333,17 +384,19 @@
             "horizontal",
             "vertical"
           ]
-        },
-        {
-          "key": "itemCount",
-          "label": "Buttons",
-          "type": "number",
-          "defaultValue": 2,
-          "min": 2,
-          "max": 6
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "children",
+          "label": "Кнопки"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "children",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "calendar",
@@ -374,47 +427,43 @@
           "defaultValue": "2026-11-27"
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "card",
       "displayName": "Card",
       "category": "layout",
-      "properties": [
+      "properties": [],
+      "slots": [
         {
-          "key": "title",
-          "label": "Title",
-          "type": "text",
-          "defaultValue": "Card title"
+          "id": "header",
+          "label": "Заголовок"
         },
         {
-          "key": "description",
-          "label": "Description",
-          "type": "text",
-          "defaultValue": "A short description."
+          "id": "content",
+          "label": "Содержимое"
         },
         {
-          "key": "showFooter",
-          "label": "Show footer",
-          "type": "boolean",
-          "defaultValue": false
+          "id": "footer",
+          "label": "Подвал"
         }
       ],
-      "acceptsChildren": true
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "carousel",
       "displayName": "Carousel",
       "category": "layout",
       "properties": [
-        {
-          "key": "itemCount",
-          "label": "Slides",
-          "type": "number",
-          "defaultValue": 3,
-          "min": 1,
-          "max": 8
-        },
         {
           "key": "orientation",
           "label": "Orientation",
@@ -426,7 +475,28 @@
           ]
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "controls",
+          "label": "Управление"
+        }
+      ],
+      "groups": [
+        {
+          "id": "slides",
+          "label": "Слайды",
+          "slots": [
+            {
+              "id": "content",
+              "label": "Содержимое"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "slides",
+      "defaultWidth": "fill"
     },
     {
       "id": "chart",
@@ -454,7 +524,12 @@
           "max": 12
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "checkbox",
@@ -480,7 +555,12 @@
           "defaultValue": false
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "code-block",
@@ -506,7 +586,12 @@
           "defaultValue": true
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "collapsible",
@@ -514,37 +599,33 @@
       "category": "layout",
       "properties": [
         {
-          "key": "title",
-          "label": "Title",
-          "type": "text",
-          "defaultValue": "More information"
-        },
-        {
-          "key": "content",
-          "label": "Content",
-          "type": "text",
-          "defaultValue": "Additional details."
-        },
-        {
           "key": "open",
           "label": "Open",
           "type": "boolean",
           "defaultValue": false
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "trigger",
+          "label": "Триггер"
+        },
+        {
+          "id": "content",
+          "label": "Содержимое"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "combobox",
       "displayName": "Combobox",
       "category": "forms",
       "properties": [
-        {
-          "key": "label",
-          "label": "Label",
-          "type": "text",
-          "defaultValue": "Framework"
-        },
         {
           "key": "placeholder",
           "label": "Placeholder",
@@ -564,7 +645,32 @@
           "defaultValue": false
         }
       ],
-      "acceptsChildren": false
+      "slots": [
+        {
+          "id": "label",
+          "label": "Метка"
+        },
+        {
+          "id": "trigger",
+          "label": "Поле выбора"
+        }
+      ],
+      "groups": [
+        {
+          "id": "options",
+          "label": "Варианты",
+          "slots": [
+            {
+              "id": "content",
+              "label": "Вариант"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "options",
+      "defaultWidth": "fill"
     },
     {
       "id": "command",
@@ -576,39 +682,66 @@
           "label": "Placeholder",
           "type": "text",
           "defaultValue": "Type a command or search..."
-        },
-        {
-          "key": "itemCount",
-          "label": "Items",
-          "type": "number",
-          "defaultValue": 4,
-          "min": 1,
-          "max": 10
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "input",
+          "label": "Поиск"
+        },
+        {
+          "id": "empty",
+          "label": "Пустое состояние"
+        },
+        {
+          "id": "footer",
+          "label": "Подвал"
+        }
+      ],
+      "groups": [
+        {
+          "id": "items",
+          "label": "Результаты",
+          "slots": [
+            {
+              "id": "content",
+              "label": "Результат"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "items",
+      "defaultWidth": "fill"
     },
     {
       "id": "context-menu",
       "displayName": "Context Menu",
       "category": "overlays",
-      "properties": [
+      "properties": [],
+      "slots": [
         {
-          "key": "triggerLabel",
-          "label": "Trigger",
-          "type": "text",
-          "defaultValue": "Right-click here"
-        },
-        {
-          "key": "itemCount",
-          "label": "Menu items",
-          "type": "number",
-          "defaultValue": 4,
-          "min": 1,
-          "max": 10
+          "id": "trigger",
+          "label": "Триггер"
         }
       ],
-      "acceptsChildren": true
+      "groups": [
+        {
+          "id": "items",
+          "label": "Пункты меню",
+          "slots": [
+            {
+              "id": "content",
+              "label": "Пункт"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "items",
+      "defaultWidth": "fill"
     },
     {
       "id": "data-table",
@@ -616,41 +749,37 @@
       "category": "data-display",
       "properties": [
         {
-          "key": "columnCount",
-          "label": "Columns",
-          "type": "number",
-          "defaultValue": 4,
-          "min": 1,
-          "max": 10
-        },
-        {
-          "key": "rowCount",
-          "label": "Rows",
-          "type": "number",
-          "defaultValue": 5,
-          "min": 1,
-          "max": 20
-        },
-        {
           "key": "showHeader",
           "label": "Show header",
           "type": "boolean",
           "defaultValue": true
         }
       ],
-      "acceptsChildren": false
+      "slots": [
+        {
+          "id": "toolbar",
+          "label": "Панель действий"
+        },
+        {
+          "id": "table",
+          "label": "Таблица"
+        },
+        {
+          "id": "pagination",
+          "label": "Пагинация"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "table",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "date-picker",
       "displayName": "Date Picker",
       "category": "forms",
       "properties": [
-        {
-          "key": "label",
-          "label": "Label",
-          "type": "text",
-          "defaultValue": "Date"
-        },
         {
           "key": "placeholder",
           "label": "Placeholder",
@@ -670,7 +799,21 @@
           "defaultValue": false
         }
       ],
-      "acceptsChildren": false
+      "slots": [
+        {
+          "id": "trigger",
+          "label": "Триггер"
+        },
+        {
+          "id": "calendar",
+          "label": "Календарь"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "calendar",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "dialog",
@@ -678,25 +821,35 @@
       "category": "overlays",
       "properties": [
         {
-          "key": "title",
-          "label": "Title",
-          "type": "text",
-          "defaultValue": "Dialog title"
-        },
-        {
-          "key": "description",
-          "label": "Description",
-          "type": "text",
-          "defaultValue": "Dialog description."
-        },
-        {
           "key": "open",
           "label": "Open",
           "type": "boolean",
           "defaultValue": true
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "trigger",
+          "label": "Триггер"
+        },
+        {
+          "id": "header",
+          "label": "Заголовок"
+        },
+        {
+          "id": "content",
+          "label": "Содержимое"
+        },
+        {
+          "id": "footer",
+          "label": "Действия"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "direction",
@@ -714,25 +867,23 @@
           ]
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "content",
+          "label": "Содержимое"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "drawer",
       "displayName": "Drawer",
       "category": "overlays",
       "properties": [
-        {
-          "key": "title",
-          "label": "Title",
-          "type": "text",
-          "defaultValue": "Drawer title"
-        },
-        {
-          "key": "description",
-          "label": "Description",
-          "type": "text",
-          "defaultValue": "Drawer description."
-        },
         {
           "key": "side",
           "label": "Side",
@@ -752,7 +903,29 @@
           "defaultValue": true
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "trigger",
+          "label": "Триггер"
+        },
+        {
+          "id": "header",
+          "label": "Заголовок"
+        },
+        {
+          "id": "content",
+          "label": "Содержимое"
+        },
+        {
+          "id": "footer",
+          "label": "Действия"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "dropdown-menu",
@@ -760,53 +933,59 @@
       "category": "overlays",
       "properties": [
         {
-          "key": "triggerLabel",
-          "label": "Trigger",
-          "type": "text",
-          "defaultValue": "Open menu"
-        },
-        {
-          "key": "itemCount",
-          "label": "Menu items",
-          "type": "number",
-          "defaultValue": 4,
-          "min": 1,
-          "max": 10
-        },
-        {
           "key": "disabled",
           "label": "Disabled",
           "type": "boolean",
           "defaultValue": false
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "trigger",
+          "label": "Триггер"
+        }
+      ],
+      "groups": [
+        {
+          "id": "items",
+          "label": "Пункты меню",
+          "slots": [
+            {
+              "id": "content",
+              "label": "Пункт"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "items",
+      "defaultWidth": "fill"
     },
     {
       "id": "empty",
       "displayName": "Empty",
       "category": "layout",
-      "properties": [
+      "properties": [],
+      "slots": [
         {
-          "key": "title",
-          "label": "Title",
-          "type": "text",
-          "defaultValue": "No results"
+          "id": "icon",
+          "label": "Иконка"
         },
         {
-          "key": "description",
-          "label": "Description",
-          "type": "text",
-          "defaultValue": "Try adjusting your search."
+          "id": "content",
+          "label": "Содержимое"
         },
         {
-          "key": "actionLabel",
-          "label": "Action label",
-          "type": "text",
-          "defaultValue": "Clear filters"
+          "id": "action",
+          "label": "Действие"
         }
       ],
-      "acceptsChildren": true
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "field",
@@ -814,57 +993,99 @@
       "category": "forms",
       "properties": [
         {
-          "key": "label",
-          "label": "Label",
-          "type": "text",
-          "defaultValue": "Email"
-        },
-        {
-          "key": "description",
-          "label": "Description",
-          "type": "text",
-          "defaultValue": "Enter your email address."
-        },
-        {
-          "key": "errorText",
-          "label": "Error message",
-          "type": "text",
-          "defaultValue": "Please enter a valid email."
-        },
-        {
           "key": "required",
           "label": "Required",
           "type": "boolean",
           "defaultValue": false
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "label",
+          "label": "Метка"
+        },
+        {
+          "id": "control",
+          "label": "Поле"
+        },
+        {
+          "id": "description",
+          "label": "Описание"
+        },
+        {
+          "id": "message",
+          "label": "Сообщение"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "control",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
+    },
+    {
+      "id": "flex",
+      "displayName": "Flex",
+      "category": "layout-blocks",
+      "properties": [],
+      "slots": [
+        {
+          "id": "children",
+          "label": "Элементы"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "children",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
+    },
+    {
+      "id": "grid",
+      "displayName": "Grid",
+      "category": "layout-blocks",
+      "properties": [
+        {
+          "key": "columns",
+          "label": "Columns",
+          "type": "number",
+          "defaultValue": 2,
+          "min": 1,
+          "max": 12
+        }
+      ],
+      "slots": [
+        {
+          "id": "children",
+          "label": "Ячейки"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "children",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "hover-card",
       "displayName": "Hover Card",
       "category": "overlays",
-      "properties": [
+      "properties": [],
+      "slots": [
         {
-          "key": "triggerLabel",
-          "label": "Trigger",
-          "type": "text",
-          "defaultValue": "@username"
+          "id": "trigger",
+          "label": "Триггер"
         },
         {
-          "key": "title",
-          "label": "Title",
-          "type": "text",
-          "defaultValue": "Jane Doe"
-        },
-        {
-          "key": "description",
-          "label": "Description",
-          "type": "text",
-          "defaultValue": "Product designer"
+          "id": "content",
+          "label": "Содержимое"
         }
       ],
-      "acceptsChildren": true
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "input",
@@ -903,7 +1124,12 @@
           "defaultValue": false
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "input-group",
@@ -911,31 +1137,31 @@
       "category": "forms",
       "properties": [
         {
-          "key": "placeholder",
-          "label": "Placeholder",
-          "type": "text",
-          "defaultValue": "Search..."
-        },
-        {
-          "key": "prefix",
-          "label": "Prefix",
-          "type": "text",
-          "defaultValue": ""
-        },
-        {
-          "key": "suffix",
-          "label": "Suffix",
-          "type": "text",
-          "defaultValue": ""
-        },
-        {
           "key": "disabled",
           "label": "Disabled",
           "type": "boolean",
           "defaultValue": false
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "prefix",
+          "label": "Префикс"
+        },
+        {
+          "id": "control",
+          "label": "Поле"
+        },
+        {
+          "id": "suffix",
+          "label": "Суффикс"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "control",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "input-otp",
@@ -943,45 +1169,40 @@
       "category": "forms",
       "properties": [
         {
-          "key": "length",
-          "label": "Digits",
-          "type": "number",
-          "defaultValue": 6,
-          "min": 4,
-          "max": 8
-        },
-        {
-          "key": "value",
-          "label": "Value",
-          "type": "text",
-          "defaultValue": ""
-        },
-        {
           "key": "disabled",
           "label": "Disabled",
           "type": "boolean",
           "defaultValue": false
         }
       ],
-      "acceptsChildren": false
+      "slots": [
+        {
+          "id": "separator",
+          "label": "Разделитель"
+        }
+      ],
+      "groups": [
+        {
+          "id": "slots",
+          "label": "Ячейки кода",
+          "slots": [
+            {
+              "id": "content",
+              "label": "Ячейка"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "slots",
+      "defaultWidth": "fill"
     },
     {
       "id": "item",
       "displayName": "Item",
       "category": "layout",
       "properties": [
-        {
-          "key": "title",
-          "label": "Title",
-          "type": "text",
-          "defaultValue": "Item title"
-        },
-        {
-          "key": "description",
-          "label": "Description",
-          "type": "text",
-          "defaultValue": "Item description."
-        },
         {
           "key": "variant",
           "label": "Variant",
@@ -994,7 +1215,25 @@
           ]
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "leading",
+          "label": "Начало"
+        },
+        {
+          "id": "content",
+          "label": "Содержимое"
+        },
+        {
+          "id": "trailing",
+          "label": "Конец"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "kbd",
@@ -1008,7 +1247,12 @@
           "defaultValue": "⌘ K"
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fit"
     },
     {
       "id": "label",
@@ -1028,7 +1272,12 @@
           "defaultValue": false
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "marker",
@@ -1053,7 +1302,12 @@
           ]
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "menubar",
@@ -1067,17 +1321,29 @@
           "defaultValue": 3,
           "min": 1,
           "max": 6
-        },
-        {
-          "key": "itemCount",
-          "label": "Items per menu",
-          "type": "number",
-          "defaultValue": 3,
-          "min": 1,
-          "max": 8
         }
       ],
-      "acceptsChildren": true
+      "slots": [],
+      "groups": [
+        {
+          "id": "menus",
+          "label": "Меню",
+          "slots": [
+            {
+              "id": "trigger",
+              "label": "Триггер"
+            },
+            {
+              "id": "items",
+              "label": "Пункты"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "items",
+      "defaultGroupType": "menus",
+      "defaultWidth": "fill"
     },
     {
       "id": "message",
@@ -1107,7 +1373,12 @@
           "defaultValue": "How can I help?"
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "message-scroller",
@@ -1115,21 +1386,29 @@
       "category": "text-media",
       "properties": [
         {
-          "key": "messageCount",
-          "label": "Messages",
-          "type": "number",
-          "defaultValue": 4,
-          "min": 1,
-          "max": 12
-        },
-        {
           "key": "autoScroll",
           "label": "Auto-scroll",
           "type": "boolean",
           "defaultValue": true
         }
       ],
-      "acceptsChildren": true
+      "slots": [],
+      "groups": [
+        {
+          "id": "messages",
+          "label": "Сообщения",
+          "slots": [
+            {
+              "id": "content",
+              "label": "Сообщение"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "messages",
+      "defaultWidth": "fill"
     },
     {
       "id": "native-select",
@@ -1161,7 +1440,12 @@
           "defaultValue": false
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "navigation-menu",
@@ -1169,21 +1453,33 @@
       "category": "navigation",
       "properties": [
         {
-          "key": "itemCount",
-          "label": "Items",
-          "type": "number",
-          "defaultValue": 4,
-          "min": 2,
-          "max": 8
-        },
-        {
           "key": "activeItem",
           "label": "Active item",
           "type": "text",
           "defaultValue": "Overview"
         }
       ],
-      "acceptsChildren": true
+      "slots": [],
+      "groups": [
+        {
+          "id": "items",
+          "label": "Пункты навигации",
+          "slots": [
+            {
+              "id": "trigger",
+              "label": "Триггер"
+            },
+            {
+              "id": "content",
+              "label": "Содержимое"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "items",
+      "defaultWidth": "fill"
     },
     {
       "id": "pagination",
@@ -1207,7 +1503,23 @@
           "max": 100
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [
+        {
+          "id": "pages",
+          "label": "Страницы",
+          "slots": [
+            {
+              "id": "content",
+              "label": "Номер страницы"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "pages",
+      "defaultWidth": "fill"
     },
     {
       "id": "popover",
@@ -1215,25 +1527,27 @@
       "category": "overlays",
       "properties": [
         {
-          "key": "triggerLabel",
-          "label": "Trigger",
-          "type": "text",
-          "defaultValue": "Open popover"
-        },
-        {
-          "key": "title",
-          "label": "Title",
-          "type": "text",
-          "defaultValue": "Popover title"
-        },
-        {
           "key": "open",
           "label": "Open",
           "type": "boolean",
           "defaultValue": true
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "trigger",
+          "label": "Триггер"
+        },
+        {
+          "id": "content",
+          "label": "Содержимое"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "progress",
@@ -1255,7 +1569,12 @@
           "defaultValue": true
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "questionnaire",
@@ -1263,47 +1582,44 @@
       "category": "forms",
       "properties": [
         {
-          "key": "question",
-          "label": "Question",
-          "type": "text",
-          "defaultValue": "Which option do you prefer?"
-        },
-        {
-          "key": "optionCount",
-          "label": "Options",
-          "type": "number",
-          "defaultValue": 3,
-          "min": 2,
-          "max": 8
-        },
-        {
           "key": "allowMultiple",
           "label": "Allow multiple answers",
           "type": "boolean",
           "defaultValue": false
         }
       ],
-      "acceptsChildren": false
+      "slots": [
+        {
+          "id": "question",
+          "label": "Вопрос"
+        }
+      ],
+      "groups": [
+        {
+          "id": "options",
+          "label": "Варианты",
+          "slots": [
+            {
+              "id": "control",
+              "label": "Выбор"
+            },
+            {
+              "id": "label",
+              "label": "Метка"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "label",
+      "defaultGroupType": "options",
+      "defaultWidth": "fill"
     },
     {
       "id": "radio-group",
       "displayName": "Radio Group",
       "category": "forms",
       "properties": [
-        {
-          "key": "label",
-          "label": "Label",
-          "type": "text",
-          "defaultValue": "Choose an option"
-        },
-        {
-          "key": "optionCount",
-          "label": "Options",
-          "type": "number",
-          "defaultValue": 3,
-          "min": 2,
-          "max": 8
-        },
         {
           "key": "selectedValue",
           "label": "Selected value",
@@ -1317,7 +1633,32 @@
           "defaultValue": false
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "label",
+          "label": "Заголовок"
+        }
+      ],
+      "groups": [
+        {
+          "id": "options",
+          "label": "Варианты",
+          "slots": [
+            {
+              "id": "control",
+              "label": "Вариант"
+            },
+            {
+              "id": "label",
+              "label": "Метка"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "label",
+      "defaultGroupType": "options",
+      "defaultWidth": "fill"
     },
     {
       "id": "resizable",
@@ -1333,31 +1674,31 @@
             "horizontal",
             "vertical"
           ]
-        },
-        {
-          "key": "panelCount",
-          "label": "Panels",
-          "type": "number",
-          "defaultValue": 2,
-          "min": 2,
-          "max": 3
         }
       ],
-      "acceptsChildren": true
+      "slots": [],
+      "groups": [
+        {
+          "id": "panels",
+          "label": "Панели",
+          "slots": [
+            {
+              "id": "content",
+              "label": "Содержимое"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "panels",
+      "defaultWidth": "fill"
     },
     {
       "id": "scroll-area",
       "displayName": "Scroll Area",
       "category": "layout",
       "properties": [
-        {
-          "key": "contentLines",
-          "label": "Content lines",
-          "type": "number",
-          "defaultValue": 8,
-          "min": 2,
-          "max": 30
-        },
         {
           "key": "orientation",
           "label": "Orientation",
@@ -1370,19 +1711,23 @@
           ]
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "content",
+          "label": "Содержимое"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "select",
       "displayName": "Select",
       "category": "forms",
       "properties": [
-        {
-          "key": "label",
-          "label": "Label",
-          "type": "text",
-          "defaultValue": "Framework"
-        },
         {
           "key": "placeholder",
           "label": "Placeholder",
@@ -1402,7 +1747,28 @@
           "defaultValue": false
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "trigger",
+          "label": "Триггер"
+        }
+      ],
+      "groups": [
+        {
+          "id": "options",
+          "label": "Варианты",
+          "slots": [
+            {
+              "id": "content",
+              "label": "Вариант"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "options",
+      "defaultWidth": "fill"
     },
     {
       "id": "separator",
@@ -1420,25 +1786,18 @@
           ]
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "sheet",
       "displayName": "Sheet",
       "category": "overlays",
       "properties": [
-        {
-          "key": "title",
-          "label": "Title",
-          "type": "text",
-          "defaultValue": "Sheet title"
-        },
-        {
-          "key": "description",
-          "label": "Description",
-          "type": "text",
-          "defaultValue": "Sheet description."
-        },
         {
           "key": "side",
           "label": "Side",
@@ -1458,27 +1817,35 @@
           "defaultValue": true
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "trigger",
+          "label": "Триггер"
+        },
+        {
+          "id": "header",
+          "label": "Заголовок"
+        },
+        {
+          "id": "content",
+          "label": "Содержимое"
+        },
+        {
+          "id": "footer",
+          "label": "Действия"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "sidebar",
       "displayName": "Sidebar",
       "category": "navigation",
       "properties": [
-        {
-          "key": "title",
-          "label": "Title",
-          "type": "text",
-          "defaultValue": "Workspace"
-        },
-        {
-          "key": "itemCount",
-          "label": "Navigation items",
-          "type": "number",
-          "defaultValue": 5,
-          "min": 1,
-          "max": 12
-        },
         {
           "key": "activeItem",
           "label": "Active item",
@@ -1497,7 +1864,25 @@
           ]
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "header",
+          "label": "Заголовок"
+        },
+        {
+          "id": "content",
+          "label": "Содержимое"
+        },
+        {
+          "id": "footer",
+          "label": "Подвал"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "skeleton",
@@ -1524,7 +1909,12 @@
           "max": 8
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "slider",
@@ -1559,7 +1949,12 @@
           "defaultValue": false
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "spinner",
@@ -1584,7 +1979,12 @@
           "defaultValue": "Loading"
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fit"
     },
     {
       "id": "switch",
@@ -1610,7 +2010,12 @@
           "defaultValue": false
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "table",
@@ -1618,35 +2023,54 @@
       "category": "data-display",
       "properties": [
         {
-          "key": "caption",
-          "label": "Caption",
-          "type": "text",
-          "defaultValue": "Recent entries"
-        },
-        {
-          "key": "columnCount",
-          "label": "Columns",
-          "type": "number",
-          "defaultValue": 3,
-          "min": 1,
-          "max": 8
-        },
-        {
-          "key": "rowCount",
-          "label": "Rows",
-          "type": "number",
-          "defaultValue": 4,
-          "min": 1,
-          "max": 20
-        },
-        {
           "key": "showHeader",
           "label": "Show header",
           "type": "boolean",
           "defaultValue": true
         }
       ],
-      "acceptsChildren": true
+      "slots": [
+        {
+          "id": "caption",
+          "label": "Подпись"
+        }
+      ],
+      "groups": [
+        {
+          "id": "headers",
+          "label": "Заголовки",
+          "slots": [
+            {
+              "id": "cells",
+              "label": "Ячейки"
+            }
+          ]
+        },
+        {
+          "id": "rows",
+          "label": "Строки",
+          "slots": [
+            {
+              "id": "cells",
+              "label": "Ячейки"
+            }
+          ]
+        },
+        {
+          "id": "footers",
+          "label": "Итоги",
+          "slots": [
+            {
+              "id": "cells",
+              "label": "Ячейки"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "cells",
+      "defaultGroupType": "rows",
+      "defaultWidth": "fill"
     },
     {
       "id": "tabs",
@@ -1654,21 +2078,33 @@
       "category": "navigation",
       "properties": [
         {
-          "key": "tabCount",
-          "label": "Tabs",
-          "type": "number",
-          "defaultValue": 3,
-          "min": 2,
-          "max": 8
-        },
-        {
           "key": "activeTab",
           "label": "Active tab",
           "type": "text",
           "defaultValue": "tab-1"
         }
       ],
-      "acceptsChildren": true
+      "slots": [],
+      "groups": [
+        {
+          "id": "tabs",
+          "label": "Вкладки",
+          "slots": [
+            {
+              "id": "trigger",
+              "label": "Вкладка"
+            },
+            {
+              "id": "content",
+              "label": "Содержимое"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "tabs",
+      "defaultWidth": "fill"
     },
     {
       "id": "textarea",
@@ -1702,7 +2138,12 @@
           "defaultValue": false
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "toast",
@@ -1732,7 +2173,25 @@
           ]
         }
       ],
-      "acceptsChildren": false
+      "slots": [
+        {
+          "id": "title",
+          "label": "Заголовок"
+        },
+        {
+          "id": "description",
+          "label": "Описание"
+        },
+        {
+          "id": "action",
+          "label": "Действие"
+        }
+      ],
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "description",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "toggle",
@@ -1773,7 +2232,12 @@
           "defaultValue": false
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fit"
     },
     {
       "id": "toggle-group",
@@ -1799,57 +2263,52 @@
             "horizontal",
             "vertical"
           ]
-        },
-        {
-          "key": "itemCount",
-          "label": "Items",
-          "type": "number",
-          "defaultValue": 3,
-          "min": 2,
-          "max": 8
         }
       ],
-      "acceptsChildren": true
+      "slots": [],
+      "groups": [
+        {
+          "id": "items",
+          "label": "Варианты",
+          "slots": [
+            {
+              "id": "content",
+              "label": "Вариант"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "items",
+      "defaultWidth": "fill"
     },
     {
       "id": "tooltip",
       "displayName": "Tooltip",
       "category": "overlays",
-      "properties": [
+      "properties": [],
+      "slots": [
         {
-          "key": "triggerLabel",
-          "label": "Trigger",
-          "type": "text",
-          "defaultValue": "Hover or focus"
+          "id": "trigger",
+          "label": "Триггер"
         },
         {
-          "key": "content",
-          "label": "Content",
-          "type": "text",
-          "defaultValue": "Helpful information"
+          "id": "content",
+          "label": "Подсказка"
         }
       ],
-      "acceptsChildren": true
+      "groups": [],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     },
     {
       "id": "trace",
       "displayName": "Trace",
       "category": "feedback",
       "properties": [
-        {
-          "key": "title",
-          "label": "Title",
-          "type": "text",
-          "defaultValue": "Agent activity"
-        },
-        {
-          "key": "stepCount",
-          "label": "Steps",
-          "type": "number",
-          "defaultValue": 3,
-          "min": 1,
-          "max": 12
-        },
         {
           "key": "status",
           "label": "Status",
@@ -1862,7 +2321,28 @@
           ]
         }
       ],
-      "acceptsChildren": false
+      "slots": [
+        {
+          "id": "header",
+          "label": "Заголовок"
+        }
+      ],
+      "groups": [
+        {
+          "id": "steps",
+          "label": "Шаги",
+          "slots": [
+            {
+              "id": "content",
+              "label": "Шаг"
+            }
+          ]
+        }
+      ],
+      "acceptsChildren": true,
+      "defaultSlot": "content",
+      "defaultGroupType": "steps",
+      "defaultWidth": "fill"
     },
     {
       "id": "typography",
@@ -1893,7 +2373,12 @@
           ]
         }
       ],
-      "acceptsChildren": false
+      "slots": [],
+      "groups": [],
+      "acceptsChildren": false,
+      "defaultSlot": "",
+      "defaultGroupType": "",
+      "defaultWidth": "fill"
     }
   ]
 }

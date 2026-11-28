@@ -11,6 +11,7 @@ export interface ComponentPaletteProps {
 }
 
 const categoryLabels: Record<ComponentCategoryID, string> = {
+  "layout-blocks": "Разметка",
   actions: "Действия",
   "data-display": "Данные",
   feedback: "Обратная связь",
@@ -58,7 +59,7 @@ export function ComponentPalette({ onAddComponent }: ComponentPaletteProps) {
 
       <div className="mt-2 min-h-0 space-y-1">
         {categories.map((category) => (
-          <details key={category.id} open={normalizedQuery.length > 0 || category.id === "actions"}>
+          <details key={category.id} open={normalizedQuery.length > 0 || category.id === "actions" || category.id === "layout-blocks"}>
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-sm px-2 text-sm font-medium text-neutral-900 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 [&::-webkit-details-marker]:hidden">
               <span>{categoryLabels[category.id]}</span>
               <span className="text-xs font-normal text-neutral-600">{category.components.length}</span>

@@ -264,6 +264,24 @@ func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp2(
 			} else {
 				out.ParentID = string(in.String())
 			}
+		case "slotId":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.SlotID = string(in.String())
+			}
+		case "groupType":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.GroupType = string(in.String())
+			}
+		case "groupId":
+			if in.IsNull() {
+				in.Skip()
+			} else {
+				out.GroupID = string(in.String())
+			}
 		case "index":
 			if in.IsNull() {
 				in.Skip()
@@ -352,6 +370,21 @@ func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp2(
 		const prefix string = ",\"parentId\":"
 		out.RawString(prefix)
 		out.String(string(in.ParentID))
+	}
+	if in.SlotID != "" {
+		const prefix string = ",\"slotId\":"
+		out.RawString(prefix)
+		out.String(string(in.SlotID))
+	}
+	if in.GroupType != "" {
+		const prefix string = ",\"groupType\":"
+		out.RawString(prefix)
+		out.String(string(in.GroupType))
+	}
+	if in.GroupID != "" {
+		const prefix string = ",\"groupId\":"
+		out.RawString(prefix)
+		out.String(string(in.GroupID))
 	}
 	if in.Index != nil {
 		const prefix string = ",\"index\":"
@@ -837,48 +870,6 @@ func easyjsonD2b7633eDecodeGithubComArwosSketchboxInternalTransportHandlersMcp7(
 					(*out.Height).UnmarshalEasyJSON(in)
 				}
 			}
-		case "x":
-			if in.IsNull() {
-				in.Skip()
-				out.X = nil
-			} else {
-				if out.X == nil {
-					out.X = new(dimensionInput)
-				}
-				if in.IsNull() {
-					in.Skip()
-				} else {
-					(*out.X).UnmarshalEasyJSON(in)
-				}
-			}
-		case "y":
-			if in.IsNull() {
-				in.Skip()
-				out.Y = nil
-			} else {
-				if out.Y == nil {
-					out.Y = new(dimensionInput)
-				}
-				if in.IsNull() {
-					in.Skip()
-				} else {
-					(*out.Y).UnmarshalEasyJSON(in)
-				}
-			}
-		case "autoLayout":
-			if in.IsNull() {
-				in.Skip()
-				out.AutoLayout = nil
-			} else {
-				if out.AutoLayout == nil {
-					out.AutoLayout = new(bool)
-				}
-				if in.IsNull() {
-					in.Skip()
-				} else {
-					*out.AutoLayout = bool(in.Bool())
-				}
-			}
 		case "direction":
 			if in.IsNull() {
 				in.Skip()
@@ -955,63 +946,54 @@ func easyjsonD2b7633eEncodeGithubComArwosSketchboxInternalTransportHandlersMcp7(
 		}
 		(*in.Height).MarshalEasyJSON(out)
 	}
-	if in.X != nil {
-		const prefix string = ",\"x\":"
-		if first {
-			first = false
-			out.RawString(prefix[1:])
-		} else {
-			out.RawString(prefix)
-		}
-		(*in.X).MarshalEasyJSON(out)
-	}
-	if in.Y != nil {
-		const prefix string = ",\"y\":"
-		if first {
-			first = false
-			out.RawString(prefix[1:])
-		} else {
-			out.RawString(prefix)
-		}
-		(*in.Y).MarshalEasyJSON(out)
-	}
-	{
-		const prefix string = ",\"autoLayout\":"
-		if first {
-			first = false
-			out.RawString(prefix[1:])
-		} else {
-			out.RawString(prefix)
-		}
-		if in.AutoLayout == nil {
-			out.RawString("null")
-		} else {
-			out.Bool(bool(*in.AutoLayout))
-		}
-	}
 	if in.Direction != "" {
 		const prefix string = ",\"direction\":"
-		out.RawString(prefix)
+		if first {
+			first = false
+			out.RawString(prefix[1:])
+		} else {
+			out.RawString(prefix)
+		}
 		out.String(string(in.Direction))
 	}
 	if in.Gap != nil {
 		const prefix string = ",\"gap\":"
-		out.RawString(prefix)
+		if first {
+			first = false
+			out.RawString(prefix[1:])
+		} else {
+			out.RawString(prefix)
+		}
 		(*in.Gap).MarshalEasyJSON(out)
 	}
 	if in.Padding != nil {
 		const prefix string = ",\"padding\":"
-		out.RawString(prefix)
+		if first {
+			first = false
+			out.RawString(prefix[1:])
+		} else {
+			out.RawString(prefix)
+		}
 		(*in.Padding).MarshalEasyJSON(out)
 	}
 	if in.AlignItems != "" {
 		const prefix string = ",\"alignItems\":"
-		out.RawString(prefix)
+		if first {
+			first = false
+			out.RawString(prefix[1:])
+		} else {
+			out.RawString(prefix)
+		}
 		out.String(string(in.AlignItems))
 	}
 	if in.JustifyContent != "" {
 		const prefix string = ",\"justifyContent\":"
-		out.RawString(prefix)
+		if first {
+			first = false
+			out.RawString(prefix[1:])
+		} else {
+			out.RawString(prefix)
+		}
 		out.String(string(in.JustifyContent))
 	}
 	out.RawByte('}')

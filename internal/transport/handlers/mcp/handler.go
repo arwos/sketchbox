@@ -81,7 +81,7 @@ func registerTools(server *mcpserver.Server, controller *sketch.Controller) erro
 	}
 	pageOptions := options
 	pageOptions.OutputSchema = rawObjectOutputSchema("page")
-	if err := mcpserver.RegisterToolWithOptions(server, "get_page", "Read a complete saved Sketchbox page document, including its layout and nested component tree.", pageOptions,
+	if err := mcpserver.RegisterToolWithOptions(server, "get_page", "Read a complete saved Sketchbox page document, including its layout, nested component tree, named slots, and repeatable groups.", pageOptions,
 		func(_ context.Context, input *getPageInput) (*getPageOutput, error) {
 			page, err := controller.LoadPage(input.PageID)
 			if err != nil {
@@ -148,7 +148,7 @@ func registerTools(server *mcpserver.Server, controller *sketch.Controller) erro
 		"required":             []string{"success"},
 		"additionalProperties": false,
 	}
-	if err := mcpserver.RegisterToolWithOptions(server, "mutate_page", "Apply ordered add, update, move, and delete operations to one page as one atomic document revision. Read the latest page first and pass its current revision. Add requires a caller-provided unique nodeId and a catalog componentType; update may replace properties or the full layout; move carries the complete subtree; delete removes a node and its descendants.", mutationOptions,
+	if err := mcpserver.RegisterToolWithOptions(server, "mutate_page", "Apply ordered node and repeatable-group operations to one page as one atomic document revision. Read the latest page first and pass its current revision. When parentId is supplied for add or move, also supply slotId and, for repeated content, groupType and groupId. group-add, group-delete, and group-move manage repeatable component structures.", mutationOptions,
 		func(ctx context.Context, input *mutatePageInput) (*mutatePageOutput, error) {
 			mutations, err := convertMutations(input.Operations)
 			if err != nil {
@@ -208,6 +208,9 @@ func convertMutations(input []mutationOperationInput) ([]sketch.PageMutation, er
 			NodeID:        operation.NodeID,
 			ComponentType: operation.ComponentType,
 			ParentID:      operation.ParentID,
+			SlotID:        operation.SlotID,
+			GroupType:     operation.GroupType,
+			GroupID:       operation.GroupID,
 			Props:         props,
 		}
 		if operation.Index != nil {
@@ -265,19 +268,13 @@ func convertProperties(input []propertyInput) (map[string]json.RawMessage, error
 }
 
 func convertLayout(input layoutInput) (*documents.Layout, error) {
-	if input.AutoLayout == nil {
-		return nil, errors.New("autoLayout is required when layout is supplied")
-	}
 	layout := &documents.Layout{
-		AutoLayout:     *input.AutoLayout,
 		Direction:      documents.FlowDirection(input.Direction),
 		AlignItems:     documents.Alignment(input.AlignItems),
 		JustifyContent: documents.JustifyContent(input.JustifyContent),
 	}
 	layout.Width = convertDimension(input.Width)
 	layout.Height = convertDimension(input.Height)
-	layout.X = convertDimension(input.X)
-	layout.Y = convertDimension(input.Y)
 	layout.Gap = convertDimension(input.Gap)
 	if input.Padding != nil {
 		layout.Padding = &documents.Insets{

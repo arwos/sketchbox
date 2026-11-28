@@ -22,18 +22,18 @@ export function PreviewFrame({
   children: ReactNode;
 }) {
   return (
-    <figure
+    <div
       data-component-id={componentId}
       data-renderer={rendererKind}
-      className={`min-w-0 overflow-hidden rounded-md border border-neutral-300 bg-white p-3 text-neutral-950 ${className}`}
+      className={`min-w-0 text-neutral-950 ${className}`}
     >
       <div className="min-w-0">{children}</div>
       {showLabel ? (
-        <figcaption className="mt-3 border-t border-neutral-200 pt-2 text-xs font-medium leading-5 text-neutral-800">
+        <div className="mt-3 border-t border-neutral-200 pt-2 text-xs font-medium leading-5 text-neutral-800">
           {displayName}
-        </figcaption>
+        </div>
       ) : null}
-    </figure>
+    </div>
   );
 }
 
