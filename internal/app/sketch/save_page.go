@@ -16,6 +16,9 @@ func (c *Controller) SavePage(routeID string, page documents.Page) (documents.Pa
 func (c *Controller) SavePageFrom(routeID string, page documents.Page, source string) (documents.Page, error) {
 	c.historyMu.Lock()
 	defer c.historyMu.Unlock()
+	if _, err := c.store.Load(routeID); err != nil {
+		return documents.Page{}, err
+	}
 	return c.savePageLocked(routeID, page, source, "update", true)
 }
 

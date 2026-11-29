@@ -16,4 +16,5 @@ func RegisterPageRoutes(mux *http.ServeMux, controller *sketch.Controller) {
 	mux.HandleFunc("POST /api/pages", handler.createPage)
 	mux.HandleFunc("GET /api/pages/{id}", handler.getPage)
 	mux.HandleFunc("PUT /api/pages/{id}", handler.putPage)
+	mux.HandleFunc("DELETE /api/pages/{id}", handler.deletePage)
 }

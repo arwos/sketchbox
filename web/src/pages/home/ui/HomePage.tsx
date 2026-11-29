@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   createDefaultProps,
   getComponentDefinition,
@@ -10,6 +10,7 @@ import {
   countPageNodes,
   connectPage,
   createPage,
+  deletePage,
   findNodeLocation,
   hasPageDragPayload,
   insertPageNode,
@@ -37,6 +38,17 @@ const canvasPresets = [
 ] as const;
 
 type CanvasPresetID = (typeof canvasPresets)[number]["id"];
+
+const canvasPresetStorageKey = "sketchbox.canvasPreset";
+
+function readCanvasPreset(): CanvasPresetID {
+  try {
+    const savedPreset = window.localStorage.getItem(canvasPresetStorageKey);
+    return canvasPresets.find((preset) => preset.id === savedPreset)?.id ?? "desktop";
+  } catch {
+    return "desktop";
+  }
+}
 
 function readPageRoute(): PageRoute {
   const pathname = window.location.pathname.replace(/\/+$/, "") || "/";
@@ -218,7 +230,7 @@ function LayerBranch({
   const next = siblings[index + 1];
   const previousPlacement = previous ? defaultDropTarget(previous) : null;
 
-  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
     if (event.altKey && event.key === "ArrowUp" && previous) {
       event.preventDefault();
       onMoveNode(node.id, { kind: "before", nodeID: previous.id });
@@ -629,15 +641,19 @@ function CanvasNode({
 
 export function HomePage() {
   const [route, setRoute] = useState(readPageRoute);
+  const [leftPanelTab, setLeftPanelTab] = useState<"components" | "layers">("components");
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [page, setPage] = useState<PageDocument | null>(null);
   const [selectedNodeID, setSelectedNodeID] = useState("");
-  const [canvasPresetID, setCanvasPresetID] = useState<CanvasPresetID>("desktop");
+  const [editingEnabled, setEditingEnabled] = useState(false);
+  const [canvasPresetID, setCanvasPresetID] = useState<CanvasPresetID>(readCanvasPreset);
   const [rootDropActive, setRootDropActive] = useState(false);
   const [isPageListLoading, setIsPageListLoading] = useState(true);
   const [isPageLoading, setIsPageLoading] = useState(Boolean(route.pageID));
   const [isCreatingPage, setIsCreatingPage] = useState(false);
   const [isRenameDialogOpen, setIsRenameDialogOpen] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isDeletingPage, setIsDeletingPage] = useState(false);
   const [renameDraft, setRenameDraft] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<PageConnectionStatus>("disconnected");
@@ -654,7 +670,16 @@ export function HomePage() {
   const pageRealtimeRef = useRef<PageRealtimeSession | null>(null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(canvasPresetStorageKey, canvasPresetID);
+    } catch {
+      // Keep the current session usable when browser storage is unavailable.
+    }
+  }, [canvasPresetID]);
+
   function selectNode(nodeID: string) {
+    if (!editingEnabled) nodeID = "";
     selectedNodeIDRef.current = nodeID;
     setSelectedNodeID(nodeID);
   }
@@ -854,6 +879,37 @@ export function HomePage() {
     setIsRenameDialogOpen(true);
   }
 
+  async function handleDeletePage() {
+    const current = pageRef.current;
+    if (!current || isDeletingPage) return;
+    setIsDeletingPage(true);
+    setError("");
+    try {
+      await saveQueue.current;
+      await deletePage(current.id);
+      const remainingPages = pages.filter((item) => item.id !== current.id);
+      setPages(remainingPages);
+      setIsDeleteDialogOpen(false);
+      pageRealtimeRef.current?.close();
+      pageRealtimeRef.current = null;
+      pageRef.current = null;
+      setPage(null);
+      selectNode("");
+      setAnnouncement(`Прототип «${current.name}» удалён`);
+      const nextPage = remainingPages[0];
+      if (nextPage) {
+        navigateToPage(nextPage.id);
+      } else {
+        window.history.pushState(null, "", "/");
+        setRoute({ pageID: null, valid: true });
+      }
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Не удалось удалить прототип");
+    } finally {
+      setIsDeletingPage(false);
+    }
+  }
+
   function submitRenamePage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const current = pageRef.current;
@@ -955,6 +1011,7 @@ export function HomePage() {
   }
 
   function handlePageDrop(payload: PageDragPayload, target: NodeDropTarget) {
+    if (!editingEnabled) return;
     if (payload.kind === "component") {
       const definition = getComponentDefinition(payload.id);
       if (!definition) return;
@@ -996,10 +1053,6 @@ export function HomePage() {
     }, "Перенос не выполнен: выберите другое место.");
   }
 
-  function addComponent(componentID: string) {
-    handlePageDrop({ kind: "component", id: componentID }, { kind: "root" });
-  }
-
   function moveNode(nodeID: string, target: NodeDropTarget) {
     handlePageDrop({ kind: "node", id: nodeID }, target);
   }
@@ -1017,6 +1070,18 @@ export function HomePage() {
       return { nodes, selectedNodeID: selectedAfter, announcement: "Элемент и его вложения удалены" };
     }, "Элемент уже удалён.");
   }
+
+  useEffect(() => {
+    function handleDeleteShortcut(event: globalThis.KeyboardEvent) {
+      if (event.defaultPrevented || !editingEnabled || !selectedNodeID || (event.key !== "Delete" && event.key !== "Backspace")) return;
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || target.closest("input, textarea, select, [role=\"textbox\"]"))) return;
+      event.preventDefault();
+      deleteNode(selectedNodeID);
+    }
+    window.addEventListener("keydown", handleDeleteShortcut);
+    return () => window.removeEventListener("keydown", handleDeleteShortcut);
+  }, [editingEnabled, selectedNodeID]);
 
   function updateNodeLayout(nodeID: string, layoutUpdate: Partial<PageNode["layout"]>) {
     enqueuePageMutation((current) => {
@@ -1137,13 +1202,13 @@ export function HomePage() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-neutral-100 text-neutral-950">
-      <header className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-neutral-300 bg-white px-3 py-2 sm:flex-nowrap sm:px-5">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-8 gap-y-2 border-b border-neutral-300 bg-white px-3 py-2 lg:flex-nowrap sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex size-7 shrink-0 items-center justify-center border border-neutral-900 text-xs font-bold">S</span>
           <span className="shrink-0 text-sm font-semibold tracking-tight">Sketchbox</span>
           <span className="hidden border-l border-neutral-300 pl-3 text-sm text-neutral-600 lg:inline">Редактор прототипов</span>
         </div>
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-2 sm:flex-initial">
+        <div className="flex min-w-0 items-center justify-end gap-2">
           {page ? (
             <button
               type="button"
@@ -1186,15 +1251,25 @@ export function HomePage() {
               </svg>
             )}
           </button>
+          {page ? (
+            <button
+              type="button"
+              onClick={() => setIsDeleteDialogOpen(true)}
+              disabled={isSaving || isDeletingPage}
+              aria-label="Удалить прототип"
+              title="Удалить прототип"
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-neutral-300 text-neutral-700 hover:border-red-700 hover:bg-red-50 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3" />
+              </svg>
+            </button>
+          ) : null}
         </div>
-        <span role="status" aria-live="polite" className="w-full text-right text-xs text-neutral-600 sm:w-auto">
-          {isSaving ? "Сохранение…" : connectionStatus === "connected" ? "Синхронизация активна" : connectionStatus === "connecting" ? "Подключение…" : page ? "Связь потеряна · переподключение" : "Локальное рабочее пространство"}
-        </span>
-      </header>
-
       {page ? (
-        <section aria-label="Активность и действия страницы" className="grid shrink-0 grid-cols-1 items-center gap-2 border-b border-neutral-300 bg-white px-3 py-2 sm:px-5 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
-          <div className="flex min-w-0 flex-wrap items-center justify-center gap-2 text-xs text-neutral-700 md:justify-self-start">
+        <div aria-label="Активность и действия страницы" className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-8 gap-y-1 lg:flex-nowrap">
+          <div className="flex shrink-0 flex-col gap-0 text-xs text-neutral-700">
+            <div className="flex min-h-7 items-center justify-between gap-2">
             <span className="font-medium">MCP</span>
             <button
               type="button"
@@ -1204,30 +1279,36 @@ export function HomePage() {
               aria-busy={mcpEnabled === null || isChangingMCP}
               onClick={handleToggleMCP}
               disabled={mcpEnabled === null || isChangingMCP || connectionStatus !== "connected"}
-              className="inline-flex min-h-11 items-center rounded-md px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-8 items-center rounded-md px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <span
                 aria-hidden="true"
                 className={`relative h-6 w-11 rounded-full border border-neutral-500 transition-colors duration-150 ${mcpEnabled ? "bg-neutral-950" : "bg-neutral-200"}`}
               >
                 <span
-                  className={`absolute left-0.5 top-0.5 size-5 rounded-full border border-neutral-500 bg-white transition-transform duration-150 ${mcpEnabled ? "translate-x-5" : "translate-x-0"}`}
+                  className={`absolute left-0.5 top-1/2 size-5 -translate-y-1/2 rounded-full border border-neutral-500 bg-white transition-transform duration-150 ${mcpEnabled ? "translate-x-[18px]" : "translate-x-0"}`}
                 />
               </span>
             </button>
-            <span className="min-w-16 text-neutral-700" role="status" aria-live="polite">
-              {isChangingMCP ? "переключение…" : mcpEnabled === null ? "проверяется…" : mcpEnabled ? "включён" : "отключён"}
-            </span>
+            </div>
+            <div className="flex min-h-7 items-center justify-between gap-2">
+            <span className="font-medium">Редактирование</span>
+            <button type="button" role="switch" aria-label="Редактирование" aria-checked={editingEnabled} onClick={() => { setEditingEnabled((enabled) => !enabled); selectNode(""); }} className="inline-flex min-h-8 items-center rounded-md px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2">
+              <span aria-hidden="true" className={`relative h-6 w-11 rounded-full border border-neutral-500 transition-colors ${editingEnabled ? "bg-neutral-950" : "bg-neutral-200"}`}>
+                <span className={`absolute left-0.5 top-1/2 size-5 -translate-y-1/2 rounded-full border border-neutral-500 bg-white transition-transform ${editingEnabled ? "translate-x-[18px]" : "translate-x-0"}`} />
+              </span>
+            </button>
+            </div>
           </div>
-          <div className="flex min-w-0 items-center justify-center gap-3">
+          <div className="flex shrink-0 items-center gap-3">
             {canvasPresetControls}
           </div>
-          <div className="flex items-center justify-center gap-2 md:justify-self-end">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={handleUndo}
               disabled={!undoAvailable || isUndoing || connectionStatus !== "connected"}
-              className="min-h-11 rounded-md border border-neutral-900 bg-neutral-950 px-3 text-xs font-medium text-white hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:border-neutral-300 disabled:bg-neutral-100 disabled:text-neutral-500"
+              className="min-h-11 whitespace-nowrap rounded-md border border-neutral-900 bg-neutral-950 px-3 text-xs font-medium text-white hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:border-neutral-300 disabled:bg-neutral-100 disabled:text-neutral-500"
             >
               {isUndoing ? "Отменяем…" : "Отменить последнее изменение"}
             </button>
@@ -1264,8 +1345,12 @@ export function HomePage() {
               </div>
             </details>
           </div>
-        </section>
+        </div>
       ) : null}
+        <span role="status" aria-live="polite" className="flex h-8 w-44 shrink-0 items-center justify-end whitespace-normal text-right text-xs leading-4 text-neutral-600">
+          {isSaving ? "Сохранение…" : connectionStatus === "connected" ? "Синхронизация активна" : connectionStatus === "connecting" ? "Подключение…" : page ? "Связь потеряна · переподключение" : "Локальное рабочее пространство"}
+        </span>
+      </header>
 
       {error || pageListError ? (
         <div className="border-b border-neutral-300 bg-neutral-100 px-4 py-2 text-sm text-neutral-900" role="alert">
@@ -1279,15 +1364,17 @@ export function HomePage() {
           className="max-h-[55vh] overflow-y-auto border-b border-neutral-300 bg-white p-4 md:sticky md:top-0 md:h-full md:max-h-none md:border-b-0 md:border-r"
         >
           {page ? (
-            <div className="space-y-6">
-              <section aria-labelledby="components-title">
-                <h2 id="components-title" className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-600">Компоненты</h2>
-                <div className="mt-3"><ComponentPalette onAddComponent={addComponent} /></div>
+            <div>
+              <div role="tablist" aria-label="Левая панель" className="mb-4 grid grid-cols-2 rounded-md border border-neutral-200 p-1">
+                <button role="tab" id="components-tab" aria-selected={leftPanelTab === "components"} aria-controls="components-panel" onClick={() => setLeftPanelTab("components")} className="min-h-9 rounded px-2 text-sm aria-selected:bg-neutral-900 aria-selected:text-white">Компоненты</button>
+                <button role="tab" id="layers-tab" aria-selected={leftPanelTab === "layers"} aria-controls="layers-panel" onClick={() => setLeftPanelTab("layers")} className="min-h-9 rounded px-2 text-sm aria-selected:bg-neutral-900 aria-selected:text-white">Слои <span className="text-xs">({countPageNodes(page.nodes)})</span></button>
+              </div>
+              <section id="components-panel" role="tabpanel" aria-labelledby="components-tab" hidden={leftPanelTab !== "components"}>
+                <ComponentPalette />
               </section>
-              <section aria-labelledby="layers-title">
+              <section id="layers-panel" role="tabpanel" aria-labelledby="layers-tab" hidden={leftPanelTab !== "layers"}>
                 <div className="mb-2 flex items-center justify-between gap-2">
-                  <h2 id="layers-title" className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-600">Слои</h2>
-                  <span className="text-xs text-neutral-500">{countPageNodes(page.nodes)}</span>
+                  <h2 id="layers-title" className="sr-only">Слои</h2>
                 </div>
                 <LayerTree
                   nodes={page.nodes}
@@ -1336,7 +1423,7 @@ export function HomePage() {
                         </div>
                       </div>
                     ) : null}
-                    <div className="relative z-10 flex min-h-full flex-col items-start gap-4 p-4">
+                    <div className={`relative z-10 flex min-h-full flex-col items-start gap-4 p-0 ${editingEnabled ? "" : "pointer-events-none"}`}>
                       {page.nodes.map((node) => (
                         <CanvasNode key={node.id} node={node} parentFlow="block" selectedNodeID={selectedNodeID} onSelect={selectNode} onDropPayload={handlePageDrop} onAddGroup={addNodeGroup} />
                       ))}
@@ -1420,6 +1507,26 @@ export function HomePage() {
               </button>
             </div>
           </form>
+        </div>
+      ) : null}
+      {isDeleteDialogOpen && page ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/40 p-4"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !isDeletingPage) setIsDeleteDialogOpen(false);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !isDeletingPage) setIsDeleteDialogOpen(false);
+          }}
+        >
+          <div role="alertdialog" aria-modal="true" aria-labelledby="delete-page-title" aria-describedby="delete-page-description" className="w-full max-w-md rounded-lg border border-neutral-300 bg-white p-5 shadow-xl">
+            <h2 id="delete-page-title" className="text-lg font-semibold">Удалить прототип?</h2>
+            <p id="delete-page-description" className="mt-2 text-sm leading-6 text-neutral-600">Прототип «{page.name}» и его локальный JSON-файл будут удалены. Это действие нельзя отменить.</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" autoFocus onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeletingPage} className="min-h-11 rounded-md border border-neutral-300 px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:opacity-50">Отмена</button>
+              <button type="button" onClick={handleDeletePage} disabled={isDeletingPage} className="min-h-11 rounded-md border border-red-800 bg-red-800 px-3 text-sm font-medium text-white hover:bg-red-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-800 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60">{isDeletingPage ? "Удаляем…" : "Удалить прототип"}</button>
+            </div>
+          </div>
         </div>
       ) : null}
     </div>

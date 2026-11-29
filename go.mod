@@ -6,7 +6,7 @@ require (
 	github.com/coder/websocket v1.8.15
 	github.com/mailru/easyjson v0.9.2
 	github.com/mattn/go-sqlite3 v1.14.53
-	go.osspkg.com/mcp v0.1.2
+	go.osspkg.com/mcp v0.2.0
 	go.osspkg.com/unic v1.0.2
 	go.osspkg.com/validate v0.2.1
 	golang.org/x/sys v0.50.0

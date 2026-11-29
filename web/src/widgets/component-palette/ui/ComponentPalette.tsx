@@ -6,10 +6,6 @@ import {
 } from "@/entities/component-catalog";
 import { setPageDragPayload } from "@/entities/page";
 
-export interface ComponentPaletteProps {
-  onAddComponent: (componentId: string) => void;
-}
-
 const categoryLabels: Record<ComponentCategoryID, string> = {
   "layout-blocks": "Разметка",
   actions: "Действия",
@@ -22,7 +18,7 @@ const categoryLabels: Record<ComponentCategoryID, string> = {
   "text-media": "Текст и медиа",
 };
 
-export function ComponentPalette({ onAddComponent }: ComponentPaletteProps) {
+export function ComponentPalette() {
   const [query, setQuery] = useState("");
   const normalizedQuery = query.trim().toLocaleLowerCase();
 
@@ -59,7 +55,7 @@ export function ComponentPalette({ onAddComponent }: ComponentPaletteProps) {
 
       <div className="mt-2 min-h-0 space-y-1">
         {categories.map((category) => (
-          <details key={category.id} open={normalizedQuery.length > 0 || category.id === "actions" || category.id === "layout-blocks"}>
+          <details key={category.id} open={normalizedQuery.length > 0}>
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-sm px-2 text-sm font-medium text-neutral-900 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 [&::-webkit-details-marker]:hidden">
               <span>{categoryLabels[category.id]}</span>
               <span className="text-xs font-normal text-neutral-600">{category.components.length}</span>
@@ -67,20 +63,18 @@ export function ComponentPalette({ onAddComponent }: ComponentPaletteProps) {
             <ul className="m-0 space-y-1 p-0 pb-2 pl-2 pt-1">
               {category.components.map((component) => (
                 <li key={component.id}>
-                  <button
-                    type="button"
+                  <div
                     draggable
-                    onClick={() => onAddComponent(component.id)}
                     onDragStart={(event) => setPageDragPayload(event.dataTransfer, { kind: "component", id: component.id }, "copy")}
-                    className="group flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-sm text-neutral-900 hover:border-neutral-500 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-1"
-                    aria-label={`Добавить ${component.displayName}; компонент можно перетащить на холст`}
+                    className="flex min-h-11 w-full cursor-grab items-center gap-2 rounded-md border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-sm text-neutral-900 hover:border-neutral-500 hover:bg-neutral-50 active:cursor-grabbing"
+                    aria-label={`Перетащить ${component.displayName} на холст`}
+                    title="Перетащите компонент на холст"
                   >
                     <span className="min-w-0">
                       <span className="block truncate">{component.displayName}</span>
                       <code className="block truncate font-mono text-[10px] leading-4 text-neutral-600">{component.id}</code>
                     </span>
-                    <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-sm border border-neutral-300 text-base leading-none text-neutral-700 group-hover:border-neutral-800 group-hover:text-neutral-950">+</span>
-                  </button>
+                  </div>
                 </li>
               ))}
             </ul>

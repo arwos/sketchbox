@@ -200,6 +200,53 @@ func (s *Store) Load(id string) (Page, error) {
 	return page, nil
 }
 
+// DeletePage removes a saved page document and its SQLite index entry.
+func (s *Store) DeletePage(id string) error {
+	if s == nil {
+		return errors.New("page store is nil")
+	}
+	v, err := getValidator()
+	if err != nil {
+		return fmt.Errorf("initialize document validator: %w", err)
+	}
+	if err := require(context.Background(), v, "nonblank-string", id, "id"); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.database == nil {
+		return errors.New("page store is closed")
+	}
+	path := s.pagePath(id)
+	page, err := readPage(path)
+	if err != nil {
+		return fmt.Errorf("load page before deletion: %w", err)
+	}
+	if page.ID != id {
+		return fmt.Errorf("page ID hash collision for %q", id)
+	}
+	temporaryPath := path + ".deleting"
+	if err := os.Rename(path, temporaryPath); err != nil {
+		return fmt.Errorf("stage page document for deletion: %w", err)
+	}
+	tx, err := s.database.Begin()
+	if err != nil {
+		_ = os.Rename(temporaryPath, path)
+		return fmt.Errorf("begin page index deletion: %w", err)
+	}
+	if _, err := tx.Exec(`DELETE FROM pages WHERE id = ?`, id); err != nil {
+		_ = tx.Rollback()
+		_ = os.Rename(temporaryPath, path)
+		return fmt.Errorf("delete page index entry: %w", err)
+	}
+	if err := tx.Commit(); err != nil {
+		_ = os.Rename(temporaryPath, path)
+		return fmt.Errorf("commit page index deletion: %w", err)
+	}
+	_ = os.Remove(temporaryPath)
+	return nil
+}
+
 // Recover loads every saved page so the application can rebuild its in-memory
 // state or derived indexes after a restart. A malformed document is returned
 // as an error with its path; it is never silently discarded.

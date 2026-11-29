@@ -3,6 +3,7 @@ PNPM ?= pnpm
 DEB_BUILDER ?= deb-builder
 DEB_BASE_DIR ?= dist/deb
 DEB_TMP_DIR ?= /tmp/sketchbox-deb-build
+ARGS ?= -config config/config.example.unic
 
 .DEFAULT_GOAL := build
 .PHONY: export-component-catalog frontend-build backend-build build run check-deb-arch deb
@@ -21,9 +22,8 @@ backend-build:
 build: frontend-build
 	$(MAKE) backend-build
 
-run: frontend-build
-	$(GO) run ./cmd/sketchbox -config config/config.example.unic
-# 	$(GO) run ./cmd/sketchbox $(ARGS)
+run:
+	cd cmd/sketchbox-devwatch && $(GO) run . -- $(ARGS)
 
 check-deb-arch:
 	@test "$$(dpkg --print-architecture)" = "amd64" || { echo "make deb currently supports native amd64 builds only" >&2; exit 1; }

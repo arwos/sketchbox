@@ -25,6 +25,10 @@ export function createPage(name: string): Promise<PageDocument> {
   });
 }
 
+export function deletePage(id: string): Promise<void> {
+  return requestJSON<void>(`/api/pages/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
 export function loadPage(id: string): Promise<PageDocument> {
   return requestJSON<PageDocument>(`/api/pages/${encodeURIComponent(id)}`);
 }

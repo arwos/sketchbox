@@ -32,6 +32,8 @@
 
 ### F06-T02 — Debian package amd64
 
+- NOTE — Ранее записанные проверки payload описывают `.deb`, собранный до удаления неиспользуемой копии UI assets. После этого изменения выполнена статическая проверка конфигурации: `.deb` больше не объявляет `/usr/share/sketchbox/assets`. Повторная сборка и инспекция пакета не запускались.
+
 - PASS `pnpm --dir web run build` и `pnpm --dir web run export:component-catalog` — production assets и встроенный snapshot каталога обновлены.
 - PASS `make -o frontend-build deb` — Go binary и `.deb` собраны; `-o frontend-build` пропустил pnpm install из-за ограничения хоста, сборка Vite и экспорт каталога выполнены отдельными командами выше.
 - PASS `dpkg-deb --info dist/deb/s/sketchbox/sketchbox_0.0.1.0-1_amd64.deb` и `dpkg-deb --field dist/deb/s/sketchbox/sketchbox_0.0.1.0-1_amd64.deb Package Version Architecture Depends Maintainer Homepage` — формат Debian 2.0, пакет `sketchbox`, версия `0:0.1.0-1`, архитектура `amd64`, зависимость `libc6`.
@@ -46,6 +48,8 @@
 ### Оставшиеся проверки F06
 
 ### F06-T03 — Podman image, Compose и volume persistence
+
+- NOTE — Ранее записанные проверки payload описывают image, собранный до удаления неиспользуемой копии UI assets. После этого изменения выполнена статическая проверка Containerfile: он больше не копирует `/usr/share/sketchbox/assets`. Повторная сборка image не запускалась.
 
 - PASS `pnpm --dir web run build` и `pnpm --dir web run export:component-catalog` — TypeScript/Vite production assets и компонентный snapshot обновлены.
 - PASS `GOCACHE=/tmp/sketchbox-f06-t03-make-gocache make -o frontend-build build` — Makefile backend target собрал Linux binary из ранее созданных Vite assets; `-o frontend-build` использован из-за известной проблемы frozen pnpm store. Go сообщил только о невозможности записать stat cache в read-only `~/.gvm`, команда завершилась с кодом 0. Прямой `go build -o sketchbox ./cmd/sketchbox` также завершился с кодом 0.
