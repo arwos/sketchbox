@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import {
   createDefaultProps,
   getComponentDefinition,
@@ -460,6 +460,7 @@ function CanvasSlot({
   slot,
   groupType,
   groupID,
+  editingEnabled,
   selectedNodeID,
   onSelect,
   onDropPayload,
@@ -469,6 +470,7 @@ function CanvasSlot({
   slot: ComponentSlotDefinition;
   groupType?: string;
   groupID?: string;
+  editingEnabled: boolean;
   selectedNodeID: string;
   onSelect: (id: string) => void;
   onDropPayload: (payload: PageDragPayload, target: NodeDropTarget) => void;
@@ -479,6 +481,7 @@ function CanvasSlot({
     child.slot === slot.id && child.groupType === groupType && child.groupId === groupID,
   );
   const empty = children.length === 0;
+  if (empty && !editingEnabled) return null;
   const placement: NodeDropTarget = { kind: "inside", parentID: parent.id, slotID: slot.id, groupType, groupID };
   const style: CSSProperties = parent.type === "flex" || parent.type === "grid"
     ? flowStyle(parent, empty)
@@ -520,7 +523,7 @@ function CanvasSlot({
       className={`${empty ? "min-w-0 rounded-sm border border-dashed border-neutral-400 bg-neutral-50" : "min-w-0"} ${isDropTarget ? "outline outline-2 outline-neutral-800 outline-offset-1" : ""}`}
     >
       {children.map((child) => (
-        <CanvasNode key={child.id} node={child} parentFlow={parentFlow} selectedNodeID={selectedNodeID} onSelect={onSelect} onDropPayload={onDropPayload} onAddGroup={onAddGroup} />
+        <CanvasNode key={child.id} node={child} parentFlow={parentFlow} editingEnabled={editingEnabled} selectedNodeID={selectedNodeID} onSelect={onSelect} onDropPayload={onDropPayload} onAddGroup={onAddGroup} />
       ))}
       {empty ? (
         <div className="grid min-h-12 place-items-center px-2 py-2 text-center text-xs text-neutral-600">
@@ -534,6 +537,7 @@ function CanvasSlot({
 function CanvasNode({
   node,
   parentFlow,
+  editingEnabled,
   selectedNodeID,
   onSelect,
   onDropPayload,
@@ -541,6 +545,7 @@ function CanvasNode({
 }: {
   node: PageNode;
   parentFlow: CanvasFlow;
+  editingEnabled: boolean;
   selectedNodeID: string;
   onSelect: (id: string) => void;
   onDropPayload: (payload: PageDragPayload, target: NodeDropTarget) => void;
@@ -611,7 +616,7 @@ function CanvasNode({
       {hasComposition && definition ? (
         <div className={`flex min-w-0 flex-col gap-2 ${isLayoutContainer ? "" : node.type === "card" ? "rounded-md border border-neutral-300 bg-white p-3" : ""}`}>
           {definition.slots.map((slot) => (
-            <CanvasSlot key={slot.id} parent={node} slot={slot} selectedNodeID={selectedNodeID} onSelect={onSelect} onDropPayload={onDropPayload} onAddGroup={onAddGroup} />
+            <CanvasSlot key={slot.id} parent={node} slot={slot} editingEnabled={editingEnabled} selectedNodeID={selectedNodeID} onSelect={onSelect} onDropPayload={onDropPayload} onAddGroup={onAddGroup} />
           ))}
           {definition.groups.map((group: ComponentGroupDefinition) => {
             const instances = node.groups?.[group.id] ?? [];
@@ -620,20 +625,20 @@ function CanvasNode({
                 {instances.length > 0 ? instances.map((instance) => (
                   <div key={instance.id} data-group-id={instance.id} className={`flex min-w-0 gap-2 ${group.slots.length > 1 ? "flex-col" : "flex-1"}`}>
                     {group.slots.map((slot) => (
-                      <CanvasSlot key={slot.id} parent={node} slot={slot} groupType={group.id} groupID={instance.id} selectedNodeID={selectedNodeID} onSelect={onSelect} onDropPayload={onDropPayload} onAddGroup={onAddGroup} />
+                      <CanvasSlot key={slot.id} parent={node} slot={slot} groupType={group.id} groupID={instance.id} editingEnabled={editingEnabled} selectedNodeID={selectedNodeID} onSelect={onSelect} onDropPayload={onDropPayload} onAddGroup={onAddGroup} />
                     ))}
                   </div>
                 )) : (
-                  <button type="button" onClick={() => onAddGroup(node.id, group.id)} className="grid min-h-12 min-w-0 flex-1 place-items-center rounded-sm border border-dashed border-neutral-400 bg-neutral-50 px-2 py-2 text-center text-xs text-neutral-600 hover:border-neutral-700 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+                  editingEnabled ? <button type="button" onClick={() => onAddGroup(node.id, group.id)} className="grid min-h-12 min-w-0 flex-1 place-items-center rounded-sm border border-dashed border-neutral-400 bg-neutral-50 px-2 py-2 text-center text-xs text-neutral-600 hover:border-neutral-700 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
                     Добавить: {group.label}
-                  </button>
+                  </button> : null
                 )}
               </div>
             );
           })}
         </div>
       ) : (
-        <WireframePreview componentId={node.type} properties={nodeProps} showLabel={false} />
+        <WireframePreview componentId={node.type} properties={nodeProps} showLabel={false} showAttributes={editingEnabled} />
       )}
     </article>
   );
@@ -647,6 +652,7 @@ export function HomePage() {
   const [selectedNodeID, setSelectedNodeID] = useState("");
   const [editingEnabled, setEditingEnabled] = useState(false);
   const [canvasPresetID, setCanvasPresetID] = useState<CanvasPresetID>(readCanvasPreset);
+  const [canvasHeight, setCanvasHeight] = useState<number>(canvasPresets[0].height);
   const [rootDropActive, setRootDropActive] = useState(false);
   const [isPageListLoading, setIsPageListLoading] = useState(true);
   const [isPageLoading, setIsPageLoading] = useState(Boolean(route.pageID));
@@ -667,8 +673,34 @@ export function HomePage() {
   const [announcement, setAnnouncement] = useState("");
   const pageRef = useRef<PageDocument | null>(null);
   const selectedNodeIDRef = useRef("");
+  const editingEnabledRef = useRef(editingEnabled);
   const pageRealtimeRef = useRef<PageRealtimeSession | null>(null);
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
+  const canvasContentRef = useRef<HTMLDivElement>(null);
+  const canvasFrameRef = useRef<HTMLDivElement>(null);
+  const canvasSizeBasisRef = useRef("");
+  editingEnabledRef.current = editingEnabled;
+
+  useLayoutEffect(() => {
+    const preset = canvasPresets.find((item) => item.id === canvasPresetID) ?? canvasPresets[0];
+    const basis = `${page?.id ?? ""}:${preset.id}`;
+    if (canvasSizeBasisRef.current !== basis) {
+      canvasSizeBasisRef.current = basis;
+      if (canvasHeight !== preset.height) {
+        setCanvasHeight(preset.height);
+        return;
+      }
+    }
+    const content = canvasContentRef.current;
+    const frame = canvasFrameRef.current;
+    if (!content || !frame) return;
+    const frameTop = frame.getBoundingClientRect().top;
+    const contentBottom = [...content.querySelectorAll<HTMLElement>("article")]
+      .filter((element) => element.parentElement !== content)
+      .reduce((bottom, element) => Math.max(bottom, element.getBoundingClientRect().bottom), frameTop);
+    const nextHeight = Math.max(preset.height, Math.ceil(contentBottom - frameTop + 24));
+    setCanvasHeight((current) => current === nextHeight ? current : nextHeight);
+  }, [page, canvasPresetID, canvasHeight, editingEnabled]);
 
   useEffect(() => {
     try {
@@ -770,7 +802,9 @@ export function HomePage() {
         setPage(updatedPage);
         const selectedID = selectedNodeIDRef.current;
         const selectionStillExists = selectedID && findNodeLocation(updatedPage.nodes, selectedID);
-        const nextSelection = selectionStillExists ? selectedID : updatedPage.nodes[0]?.id ?? "";
+        const nextSelection = editingEnabledRef.current
+          ? selectionStillExists ? selectedID : updatedPage.nodes[0]?.id ?? ""
+          : "";
         selectedNodeIDRef.current = nextSelection;
         setSelectedNodeID(nextSelection);
         if (current?.id === updatedPage.id && source !== "snapshot") {
@@ -1412,8 +1446,9 @@ export function HomePage() {
                 className={`min-h-full min-w-full bg-neutral-100 p-3 ${rootDropActive ? "ring-2 ring-neutral-300" : ""}`}
               >
                 <div
+                  ref={canvasFrameRef}
                   className={`relative mx-auto border bg-white ${rootDropActive ? "border-neutral-950" : "border-neutral-300"}`}
-                  style={{ width: canvasPreset.width, height: canvasPreset.height, containerType: "size" }}
+                  style={{ width: canvasPreset.width, height: canvasHeight, containerType: "size" }}
                 >
                     {page.nodes.length === 0 ? (
                       <div className="pointer-events-none absolute inset-0 z-0 grid place-items-center px-4 text-center">
@@ -1423,9 +1458,9 @@ export function HomePage() {
                         </div>
                       </div>
                     ) : null}
-                    <div className={`relative z-10 flex min-h-full flex-col items-start gap-4 p-0 ${editingEnabled ? "" : "pointer-events-none"}`}>
+                    <div ref={canvasContentRef} className={`relative z-10 flex min-h-full flex-col items-start gap-4 p-0 ${editingEnabled ? "" : "pointer-events-none"}`}>
                       {page.nodes.map((node) => (
-                        <CanvasNode key={node.id} node={node} parentFlow="block" selectedNodeID={selectedNodeID} onSelect={selectNode} onDropPayload={handlePageDrop} onAddGroup={addNodeGroup} />
+                        <CanvasNode key={node.id} node={node} parentFlow="block" editingEnabled={editingEnabled} selectedNodeID={selectedNodeID} onSelect={selectNode} onDropPayload={handlePageDrop} onAddGroup={addNodeGroup} />
                       ))}
                     </div>
                 </div>

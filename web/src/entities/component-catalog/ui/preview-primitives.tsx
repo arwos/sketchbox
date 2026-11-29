@@ -41,8 +41,8 @@ export function PreviewHeading({ children }: { children: ReactNode }) {
   return <div className="mb-2 truncate text-sm font-semibold leading-5 text-neutral-950">{children}</div>;
 }
 
-export function PreviewText({ children, muted = false }: { children: ReactNode; muted?: boolean }) {
-  return <p className={`m-0 text-xs leading-5 ${muted ? "text-neutral-700" : "text-neutral-900"}`}>{children}</p>;
+export function PreviewText({ children, muted = false, attribute = false }: { children: ReactNode; muted?: boolean; attribute?: boolean }) {
+  return <p data-preview-attribute={attribute || undefined} className={`m-0 text-xs leading-5 ${muted ? "text-neutral-700" : "text-neutral-900"}`}>{children}</p>;
 }
 
 export function PreviewLine({ className = "" }: { className?: string }) {

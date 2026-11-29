@@ -13,6 +13,7 @@ export interface WireframePreviewProps {
   properties?: Readonly<Record<string, unknown>>;
   className?: string;
   showLabel?: boolean;
+  showAttributes?: boolean;
 }
 
 // WireframePreview renders a static, monochrome sketch from catalog metadata
@@ -22,6 +23,7 @@ export function WireframePreview({
   properties,
   className,
   showLabel = true,
+  showAttributes = true,
 }: WireframePreviewProps) {
   const definition = getComponentDefinition(componentId);
   if (!definition) {
@@ -42,7 +44,7 @@ export function WireframePreview({
   }
 
   const values = resolvePreviewValues(definition, properties ?? {});
-  const rendered = renderComponentBody(definition, values);
+  const rendered = renderComponentBody(definition, values, { showAttributes });
   return (
     <PreviewFrame
       componentId={definition.id}

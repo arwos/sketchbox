@@ -4,6 +4,7 @@ DEB_BUILDER ?= deb-builder
 DEB_BASE_DIR ?= dist/deb
 DEB_TMP_DIR ?= /tmp/sketchbox-deb-build
 ARGS ?= -config config/config.example.unic
+VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 
 .DEFAULT_GOAL := build
 .PHONY: export-component-catalog frontend-build backend-build build run check-deb-arch deb
@@ -17,7 +18,8 @@ frontend-build:
 	$(MAKE) export-component-catalog
 
 backend-build:
-	$(GO) build ./cmd/sketchbox
+	echo "Build version $(VERSION)"
+	$(GO) build -ldflags "-X github.com/arwos/sketchbox/internal/buildinfo.Version=$(VERSION)" ./cmd/sketchbox
 
 build: frontend-build
 	$(MAKE) backend-build

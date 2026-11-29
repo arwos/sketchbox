@@ -27,10 +27,11 @@ export interface PreviewRenderResult {
 export function renderComponentBody(
   definition: ComponentDefinition,
   values: PreviewValues,
+  options: { showAttributes?: boolean } = {},
 ): PreviewRenderResult {
   const specialized =
     renderAction(definition.id, values) ??
-    renderForm(definition.id, values) ??
+    renderForm(definition.id, values, options) ??
     renderData(definition.id, values) ??
     renderFeedback(definition.id, values) ??
     renderContent(definition.id, values) ??
@@ -100,7 +101,7 @@ function renderAction(id: string, values: PreviewValues): ReactNode | undefined 
   }
 }
 
-function renderForm(id: string, values: PreviewValues): ReactNode | undefined {
+function renderForm(id: string, values: PreviewValues, options: { showAttributes?: boolean }): ReactNode | undefined {
   switch (id) {
     case "calendar": {
       const days = Array.from({ length: 35 }, (_, index) => index + 1);
@@ -167,7 +168,7 @@ function renderForm(id: string, values: PreviewValues): ReactNode | undefined {
             placeholder={safeText(values.placeholder)}
             disabled={safeBoolean(values.disabled)}
           />
-          <PreviewText muted>Type: {safeText(values.type, "text")}</PreviewText>
+          {options.showAttributes !== false ? <PreviewText muted attribute>Type: {safeText(values.type, "text")}</PreviewText> : null}
         </div>
       );
     case "input-group":
