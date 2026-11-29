@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type FormEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import {
   createDefaultProps,
   getComponentDefinition,
@@ -124,10 +125,6 @@ function dropPlacementClass(placement: DropPlacement | null): string {
   return "";
 }
 
-function flattenPageNodes(nodes: readonly PageNode[]): PageNode[] {
-  return nodes.flatMap((node) => [node, ...flattenPageNodes(node.children)]);
-}
-
 function orderedChildren(parent: PageNode): PageNode[] {
   const definition = getComponentDefinition(parent.type);
   if (!definition) return parent.children;
@@ -152,11 +149,6 @@ function orderedChildren(parent: PageNode): PageNode[] {
     }
     return (originalIndex.get(left.id) ?? 0) - (originalIndex.get(right.id) ?? 0);
   });
-}
-
-function addSubtreeIDs(node: PageNode, ids: Set<string>) {
-  ids.add(node.id);
-  node.children.forEach((child) => addSubtreeIDs(child, ids));
 }
 
 function dragLeftTarget(event: DragEvent<HTMLElement>): boolean {
@@ -194,28 +186,21 @@ function nodeChangeLabel(kind: PageActivity["changes"][number]["kind"]): string 
 
 function LayerBranch({
   node,
-  siblings,
   parentNode,
-  parentID,
   depth,
   selectedNodeID,
   onSelect,
-  onMoveNode,
-  onDropPayload,
   onDeleteNode,
+  editingEnabled,
 }: {
   node: PageNode;
-  siblings: readonly PageNode[];
   parentNode: PageNode | null;
-  parentID: string | null;
   depth: number;
   selectedNodeID: string;
   onSelect: (id: string) => void;
-  onMoveNode: (id: string, target: NodeDropTarget) => void;
-  onDropPayload: (payload: PageDragPayload, target: NodeDropTarget) => void;
   onDeleteNode: (id: string) => void;
+  editingEnabled: boolean;
 }) {
-  const [dropPlacement, setDropPlacement] = useState<DropPlacement | null>(null);
   const definition = getComponentDefinition(node.type);
   const parentDefinition = parentNode ? getComponentDefinition(parentNode.type) : undefined;
   const parentGroup = parentDefinition?.groups.find((group) => group.id === node.groupType);
@@ -224,90 +209,53 @@ function LayerBranch({
     : parentDefinition?.slots.find((slot) => slot.id === node.slot);
   const placementLabel = [parentGroup?.label, parentSlot?.label].filter(Boolean).join(" · ");
   const selected = selectedNodeID === node.id;
-  const index = siblings.findIndex((sibling) => sibling.id === node.id);
+  const displayName = definition?.displayName ?? node.type;
+  const contentLabel = [node.props?.text, node.props?.label, node.props?.title, node.props?.placeholder, node.props?.name]
+    .find((value): value is string => typeof value === "string" && value.trim().length > 0)?.trim();
+  const rowTitle = contentLabel ?? displayName;
+  const rowSubtitle = [contentLabel ? displayName : "", placementLabel]
+    .filter(Boolean)
+    .join(" · ");
   const children = orderedChildren(node);
-  const previous = siblings[index - 1];
-  const next = siblings[index + 1];
-  const previousPlacement = previous ? defaultDropTarget(previous) : null;
-
-  function handleKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>) {
-    if (event.altKey && event.key === "ArrowUp" && previous) {
-      event.preventDefault();
-      onMoveNode(node.id, { kind: "before", nodeID: previous.id });
-    } else if (event.altKey && event.key === "ArrowDown" && next) {
-      event.preventDefault();
-      onMoveNode(node.id, { kind: "after", nodeID: next.id });
-    } else if (event.altKey && event.key === "ArrowRight" && previousPlacement) {
-      event.preventDefault();
-      onMoveNode(node.id, previousPlacement);
-    } else if (event.altKey && event.key === "ArrowLeft" && parentID) {
-      event.preventDefault();
-      onMoveNode(node.id, { kind: "after", nodeID: parentID });
-    } else if (event.key === "Delete" || event.key === "Backspace") {
-      event.preventDefault();
-      onDeleteNode(node.id);
-    }
-  }
-
-  function handleDragOver(event: DragEvent<HTMLButtonElement>) {
-    if (!hasPageDragPayload(event.dataTransfer)) return;
-    const { placement } = getNodeDropTarget(event, node);
-    event.preventDefault();
-    event.stopPropagation();
-    setDropPlacement(placement);
-  }
-
-  function handleDrop(event: DragEvent<HTMLButtonElement>) {
-    const payload = readPageDragPayload(event.dataTransfer);
-    if (!payload) return;
-    const { target } = getNodeDropTarget(event, node);
-    event.preventDefault();
-    event.stopPropagation();
-    setDropPlacement(null);
-    onDropPayload(payload, target);
-  }
 
   return (
-    <li className={`min-w-0 rounded-md ${dropPlacementClass(dropPlacement)}`} style={{ paddingInlineStart: `${Math.min(depth, 8) * 0.75}rem` }}>
-      <button
-        type="button"
-        draggable
-        onClick={() => onSelect(node.id)}
-        onKeyDown={handleKeyDown}
-        onDragStart={(event) => {
-          event.stopPropagation();
-          onSelect(node.id);
-          setPageDragPayload(event.dataTransfer, { kind: "node", id: node.id }, "move");
-        }}
-        onDragEnd={() => setDropPlacement(null)}
-        onDragOver={handleDragOver}
-        onDragLeave={(event) => {
-          if (dragLeftTarget(event)) setDropPlacement(null);
-        }}
-        onDrop={handleDrop}
-        aria-pressed={selected}
-        aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowRight Alt+ArrowLeft Delete Backspace"
-        title="Alt+↑/↓: порядок; Alt+→: вложить; Alt+←: вынести; Delete: удалить"
-        className={`flex min-h-11 w-full min-w-0 cursor-grab items-center justify-between gap-2 rounded-md px-2.5 text-left text-sm active:cursor-grabbing focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${selected ? "border border-neutral-900 bg-neutral-100 font-medium text-neutral-950" : "border border-transparent text-neutral-800 hover:bg-neutral-100"}`}
-      >
-        <span className="min-w-0 truncate">{definition?.displayName ?? node.type}</span>
-        <span className="shrink-0 truncate text-xs text-neutral-500">{placementLabel || (node.children.length > 0 ? node.children.length : "")}</span>
-      </button>
+    <li className={`relative min-w-0 rounded-md ${depth > 0 ? "before:absolute before:-left-1.5 before:top-[18px] before:w-1.5 before:border-t before:border-dashed before:border-neutral-300" : ""}`}>
+      <div className={`flex min-h-9 min-w-0 items-center gap-0.5 rounded-md ${selected ? "bg-neutral-100" : "hover:bg-neutral-50"}`}>
+        <button
+          type="button"
+          onClick={() => onSelect(node.id)}
+          aria-pressed={selected}
+          className={`flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${selected ? "text-neutral-950" : "text-neutral-800"}`}
+        >
+        <span className="min-w-0 flex-1">
+          <span className={`block truncate text-xs leading-4 ${selected ? "font-semibold" : "font-medium"}`}>{rowTitle}</span>
+          {rowSubtitle ? <span className="block truncate text-[10px] leading-3 text-neutral-500">{rowSubtitle}</span> : null}
+        </span>
+        {node.children.length > 0 ? <span className="grid size-5 shrink-0 place-items-center rounded-full bg-neutral-100 text-[9px] tabular-nums text-neutral-600" aria-label={`${node.children.length} дочерних элементов`}>{node.children.length}</span> : null}
+        </button>
+        <button
+          type="button"
+          aria-label={`Удалить ${rowTitle} и вложенные элементы`}
+          title={editingEnabled ? "Удалить слой и его вложения" : "Включите редактирование, чтобы удалить слой"}
+          disabled={!editingEnabled}
+          onClick={() => onDeleteNode(node.id)}
+          className="mr-1 grid size-7 shrink-0 place-items-center rounded-md text-neutral-500 hover:bg-neutral-200 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-35"
+        >
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-3.5" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><path d="M3 4.5h10M6 4.5V3h4v1.5m-5.5 0 .6 8h5.8l.6-8M6.5 7v3.5m3-3.5v3.5" /></svg>
+        </button>
+      </div>
       {children.length > 0 ? (
-        <ul className="m-0 list-none space-y-1 p-0 pt-1">
+        <ul className="m-0 ml-2 list-none space-y-0.5 border-l border-dashed border-neutral-300 p-0 pl-1.5 pt-0.5">
           {children.map((child) => (
             <LayerBranch
               key={child.id}
               node={child}
-              siblings={children}
               parentNode={node}
-              parentID={node.id}
               depth={depth + 1}
               selectedNodeID={selectedNodeID}
               onSelect={onSelect}
-              onMoveNode={onMoveNode}
-              onDropPayload={onDropPayload}
               onDeleteNode={onDeleteNode}
+              editingEnabled={editingEnabled}
             />
           ))}
         </ul>
@@ -316,20 +264,12 @@ function LayerBranch({
   );
 }
 
-function LayerTree({
-  nodes,
-  selectedNodeID,
-  onSelect,
-  onMoveNode,
-  onDropPayload,
-  onDeleteNode,
-}: {
+function LayerTree({ nodes, selectedNodeID, onSelect, onDeleteNode, editingEnabled }: {
   nodes: readonly PageNode[];
   selectedNodeID: string;
   onSelect: (id: string) => void;
-  onMoveNode: (id: string, target: NodeDropTarget) => void;
-  onDropPayload: (payload: PageDragPayload, target: NodeDropTarget) => void;
   onDeleteNode: (id: string) => void;
+  editingEnabled: boolean;
 }) {
   if (nodes.length === 0) {
     return <p className="px-2 py-2 text-sm text-neutral-600">На странице пока нет элементов</p>;
@@ -340,85 +280,15 @@ function LayerTree({
         <LayerBranch
           key={node.id}
           node={node}
-          siblings={nodes}
           parentNode={null}
-          parentID={null}
           depth={0}
           selectedNodeID={selectedNodeID}
           onSelect={onSelect}
-          onMoveNode={onMoveNode}
-          onDropPayload={onDropPayload}
           onDeleteNode={onDeleteNode}
+          editingEnabled={editingEnabled}
         />
       ))}
     </ul>
-  );
-}
-
-function LayerActions({
-  nodes,
-  selectedNodeID,
-  onMoveNode,
-  onDeleteNode,
-}: {
-  nodes: readonly PageNode[];
-  selectedNodeID: string;
-  onMoveNode: (id: string, target: NodeDropTarget) => void;
-  onDeleteNode: (id: string) => void;
-}) {
-  const [destinationID, setDestinationID] = useState("");
-  const location = findNodeLocation(nodes, selectedNodeID);
-  if (!location) return null;
-  const previous = location.siblings[location.index - 1];
-  const next = location.siblings[location.index + 1];
-  const excludedIDs = new Set<string>();
-  addSubtreeIDs(location.node, excludedIDs);
-  const containers = flattenPageNodes(nodes).filter((node) => defaultDropTarget(node) !== null && !excludedIDs.has(node.id));
-  const validDestinationID = containers.some((node) => node.id === destinationID) ? destinationID : "";
-  const buttonClass = "min-h-11 rounded-md border border-neutral-300 bg-white px-2 text-left text-xs text-neutral-900 hover:border-neutral-600 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-50";
-
-  return (
-    <div className="mt-3 border-t border-neutral-200 pt-3">
-      <h3 className="text-xs font-semibold text-neutral-800">Действия со слоем</h3>
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        <button type="button" aria-label="Переместить выбранный элемент выше" className={buttonClass} disabled={!previous} onClick={() => previous && onMoveNode(location.node.id, { kind: "before", nodeID: previous.id })}>Выше</button>
-        <button type="button" aria-label="Переместить выбранный элемент ниже" className={buttonClass} disabled={!next} onClick={() => next && onMoveNode(location.node.id, { kind: "after", nodeID: next.id })}>Ниже</button>
-        <button type="button" aria-label="Вложить выбранный элемент в предыдущий контейнер" className={buttonClass} disabled={!previous || !defaultDropTarget(previous)} onClick={() => { const target = previous ? defaultDropTarget(previous) : null; if (target) onMoveNode(location.node.id, target); }}>Вложить</button>
-        <button type="button" aria-label="Вынести выбранный элемент на уровень выше" className={buttonClass} disabled={!location.parentID} onClick={() => location.parentID && onMoveNode(location.node.id, { kind: "after", nodeID: location.parentID })}>Вынести</button>
-        <button type="button" aria-label="Переместить выбранный элемент на верхний уровень" className={`${buttonClass} col-span-2`} disabled={!location.parentID} onClick={() => onMoveNode(location.node.id, { kind: "root" })}>На верхний уровень</button>
-        <label htmlFor="layer-container-destination" className="col-span-2 space-y-1 text-xs text-neutral-700">
-          <span className="block">Вложить в любой контейнер</span>
-          <select
-            id="layer-container-destination"
-            value={validDestinationID}
-            onChange={(event) => setDestinationID(event.target.value)}
-            className="min-h-11 w-full rounded-md border border-neutral-300 bg-white px-2 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
-          >
-            <option value="">Выберите контейнер</option>
-            {containers.map((container) => (
-              <option key={container.id} value={container.id}>
-                {getComponentDefinition(container.type)?.displayName ?? container.type} — {container.id.slice(0, 8)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
-          type="button"
-          aria-label="Переместить выбранный элемент внутрь выбранного контейнера"
-          className={`${buttonClass} col-span-2`}
-          disabled={!validDestinationID}
-          onClick={() => {
-            const target = containers.find((container) => container.id === validDestinationID);
-            const placement = target ? defaultDropTarget(target) : null;
-            if (placement) onMoveNode(location.node.id, placement);
-          }}
-        >
-          Переместить внутрь
-        </button>
-        <button type="button" aria-label="Удалить выбранный элемент и все его вложения" className={`${buttonClass} col-span-2 border-neutral-500`} onClick={() => onDeleteNode(location.node.id)}>Удалить выбранный элемент</button>
-      </div>
-      <p className="mt-2 text-xs leading-5 text-neutral-600">Клавиши на выбранном слое: Alt+↑/↓ — порядок, Alt+→/← — вложить или вынести, Delete — удалить.</p>
-    </div>
   );
 }
 
@@ -646,7 +516,8 @@ function CanvasNode({
 
 export function HomePage() {
   const [route, setRoute] = useState(readPageRoute);
-  const [leftPanelTab, setLeftPanelTab] = useState<"components" | "layers">("components");
+  const [isLayerPopoverOpen, setIsLayerPopoverOpen] = useState(false);
+  const [layerPopoverPosition, setLayerPopoverPosition] = useState({ top: 0, left: 0 });
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [page, setPage] = useState<PageDocument | null>(null);
   const [selectedNodeID, setSelectedNodeID] = useState("");
@@ -678,8 +549,52 @@ export function HomePage() {
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
   const canvasContentRef = useRef<HTMLDivElement>(null);
   const canvasFrameRef = useRef<HTMLDivElement>(null);
+  const layerButtonRef = useRef<HTMLButtonElement>(null);
+  const layerPopoverRef = useRef<HTMLDivElement>(null);
   const canvasSizeBasisRef = useRef("");
   editingEnabledRef.current = editingEnabled;
+
+  useLayoutEffect(() => {
+    if (!isLayerPopoverOpen) return;
+    function positionPopover() {
+      const button = layerButtonRef.current;
+      if (!button) return;
+      const width = Math.min(384, window.innerWidth - 16);
+      const maxHeight = Math.min(window.innerHeight * 0.7, window.innerHeight - 16);
+      const rect = button.getBoundingClientRect();
+      setLayerPopoverPosition({
+        top: Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - maxHeight - 8)),
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+      });
+    }
+    positionPopover();
+    window.addEventListener("resize", positionPopover);
+    window.addEventListener("scroll", positionPopover, true);
+    return () => {
+      window.removeEventListener("resize", positionPopover);
+      window.removeEventListener("scroll", positionPopover, true);
+    };
+  }, [isLayerPopoverOpen]);
+
+  useEffect(() => {
+    if (!isLayerPopoverOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Node && (layerPopoverRef.current?.contains(target) || layerButtonRef.current?.contains(target))) return;
+      setIsLayerPopoverOpen(false);
+    }
+    function handleKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setIsLayerPopoverOpen(false);
+      layerButtonRef.current?.focus();
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isLayerPopoverOpen]);
 
   useLayoutEffect(() => {
     const preset = canvasPresets.find((item) => item.id === canvasPresetID) ?? canvasPresets[0];
@@ -1087,10 +1002,6 @@ export function HomePage() {
     }, "Перенос не выполнен: выберите другое место.");
   }
 
-  function moveNode(nodeID: string, target: NodeDropTarget) {
-    handlePageDrop({ kind: "node", id: nodeID }, target);
-  }
-
   function deleteNode(nodeID: string) {
     enqueuePageMutation((current) => {
       const location = findNodeLocation(current.nodes, nodeID);
@@ -1230,19 +1141,32 @@ export function HomePage() {
           );
         })}
       </div>
-      <span className="shrink-0 text-xs text-neutral-600">{countPageNodes(page?.nodes ?? [])} элементов</span>
+      {page ? (
+        <button
+          ref={layerButtonRef}
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={isLayerPopoverOpen}
+          aria-controls="layer-tree-popover"
+          onClick={() => setIsLayerPopoverOpen((open) => !open)}
+          className="inline-flex min-h-11 items-center gap-2 rounded-md border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-800 hover:border-neutral-500 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+        >
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 3.5h3l1.2 1.5h6.8v7.5h-11zM2.5 6h11" /></svg>
+          Слои
+        </button>
+      ) : null}
     </>
   );
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-neutral-100 text-neutral-950">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-x-8 gap-y-2 border-b border-neutral-300 bg-white px-3 py-2 lg:flex-nowrap sm:px-5">
+      <header className="flex shrink-0 flex-wrap items-center justify-start gap-x-4 gap-y-2 border-b border-neutral-300 bg-white px-3 py-2 sm:px-5">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex size-7 shrink-0 items-center justify-center border border-neutral-900 text-xs font-bold">S</span>
           <span className="shrink-0 text-sm font-semibold tracking-tight">Sketchbox</span>
           <span className="hidden border-l border-neutral-300 pl-3 text-sm text-neutral-600 lg:inline">Редактор прототипов</span>
         </div>
-        <div className="flex min-w-0 items-center justify-end gap-2">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
           {page ? (
             <button
               type="button"
@@ -1301,7 +1225,7 @@ export function HomePage() {
           ) : null}
         </div>
       {page ? (
-        <div aria-label="Активность и действия страницы" className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-8 gap-y-1 lg:flex-nowrap">
+        <>
           <div className="flex shrink-0 flex-col gap-0 text-xs text-neutral-700">
             <div className="flex min-h-7 items-center justify-between gap-2">
             <span className="font-medium">MCP</span>
@@ -1342,9 +1266,11 @@ export function HomePage() {
               type="button"
               onClick={handleUndo}
               disabled={!undoAvailable || isUndoing || connectionStatus !== "connected"}
-              className="min-h-11 whitespace-nowrap rounded-md border border-neutral-900 bg-neutral-950 px-3 text-xs font-medium text-white hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:border-neutral-300 disabled:bg-neutral-100 disabled:text-neutral-500"
+              aria-label={isUndoing ? "Отменяем последнее изменение" : "Отменить последнее изменение"}
+              title={isUndoing ? "Отменяем последнее изменение" : "Отменить последнее изменение"}
+              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-neutral-900 bg-neutral-950 text-white hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:border-neutral-300 disabled:bg-neutral-100 disabled:text-neutral-500"
             >
-              {isUndoing ? "Отменяем…" : "Отменить последнее изменение"}
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 14 4 9l5-5M4 9h9a6 6 0 0 1 0 12h-2" /></svg>
             </button>
             <details className="relative">
               <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-md border border-neutral-300 px-3 text-xs font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
@@ -1379,11 +1305,16 @@ export function HomePage() {
               </div>
             </details>
           </div>
-        </div>
+          <span role="status" aria-live="polite" className="flex h-8 w-44 max-w-full shrink-0 items-center justify-end whitespace-normal text-right text-xs leading-4 text-neutral-600">
+            {isSaving ? "Сохранение…" : connectionStatus === "connected" ? "Синхронизация активна" : connectionStatus === "connecting" ? "Подключение…" : "Связь потеряна · переподключение"}
+          </span>
+        </>
       ) : null}
-        <span role="status" aria-live="polite" className="flex h-8 w-44 shrink-0 items-center justify-end whitespace-normal text-right text-xs leading-4 text-neutral-600">
-          {isSaving ? "Сохранение…" : connectionStatus === "connected" ? "Синхронизация активна" : connectionStatus === "connecting" ? "Подключение…" : page ? "Связь потеряна · переподключение" : "Локальное рабочее пространство"}
-        </span>
+        {!page ? (
+          <span role="status" aria-live="polite" className="flex h-8 w-44 shrink-0 items-center justify-end whitespace-normal text-right text-xs leading-4 text-neutral-600">
+            Локальное рабочее пространство
+          </span>
+        ) : null}
       </header>
 
       {error || pageListError ? (
@@ -1399,29 +1330,38 @@ export function HomePage() {
         >
           {page ? (
             <div>
-              <div role="tablist" aria-label="Левая панель" className="mb-4 grid grid-cols-2 rounded-md border border-neutral-200 p-1">
-                <button role="tab" id="components-tab" aria-selected={leftPanelTab === "components"} aria-controls="components-panel" onClick={() => setLeftPanelTab("components")} className="min-h-9 rounded px-2 text-sm aria-selected:bg-neutral-900 aria-selected:text-white">Компоненты</button>
-                <button role="tab" id="layers-tab" aria-selected={leftPanelTab === "layers"} aria-controls="layers-panel" onClick={() => setLeftPanelTab("layers")} className="min-h-9 rounded px-2 text-sm aria-selected:bg-neutral-900 aria-selected:text-white">Слои <span className="text-xs">({countPageNodes(page.nodes)})</span></button>
-              </div>
-              <section id="components-panel" role="tabpanel" aria-labelledby="components-tab" hidden={leftPanelTab !== "components"}>
-                <ComponentPalette />
-              </section>
-              <section id="layers-panel" role="tabpanel" aria-labelledby="layers-tab" hidden={leftPanelTab !== "layers"}>
-                <div className="mb-2 flex items-center justify-between gap-2">
-                  <h2 id="layers-title" className="sr-only">Слои</h2>
-                </div>
-                <LayerTree
-                  nodes={page.nodes}
-                  selectedNodeID={selectedNodeID}
-                  onSelect={selectNode}
-                  onMoveNode={moveNode}
-                  onDropPayload={handlePageDrop}
-                  onDeleteNode={deleteNode}
-                />
-                {selectedNode ? (
-                  <LayerActions nodes={page.nodes} selectedNodeID={selectedNode.id} onMoveNode={moveNode} onDeleteNode={deleteNode} />
-                ) : null}
-              </section>
+              <ComponentPalette />
+              {isLayerPopoverOpen ? createPortal(
+                <div
+                  ref={layerPopoverRef}
+                  id="layer-tree-popover"
+                  role="dialog"
+                  aria-labelledby="layer-tree-title"
+                  className="fixed z-50 flex max-h-[min(70vh,calc(100vh-1rem))] w-[min(24rem,calc(100vw-1rem))] flex-col overflow-hidden rounded-lg border border-neutral-300 bg-white shadow-xl"
+                  style={{ top: layerPopoverPosition.top, left: layerPopoverPosition.left }}
+                >
+                  <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 px-4 py-3">
+                    <div>
+                      <h2 id="layer-tree-title" className="text-sm font-semibold text-neutral-950">Слои страницы</h2>
+                      <p className="mt-0.5 text-xs text-neutral-500">{countPageNodes(page.nodes)} элементов</p>
+                    </div>
+                    <button type="button" onClick={() => setIsLayerPopoverOpen(false)} aria-label="Закрыть список слоёв" className="grid size-8 place-items-center rounded-md text-neutral-600 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+                      <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="m4 4 8 8m0-8-8 8" /></svg>
+                    </button>
+                  </div>
+                  <div className="min-h-0 overflow-y-auto p-2">
+                    <LayerTree
+                      nodes={page.nodes}
+                      selectedNodeID={selectedNodeID}
+                      onSelect={selectNode}
+                      onDeleteNode={deleteNode}
+                      editingEnabled={editingEnabled}
+                    />
+                  </div>
+                  {!editingEnabled ? <p className="shrink-0 border-t border-neutral-200 px-4 py-2 text-xs text-neutral-500">Включите редактирование, чтобы удалять элементы.</p> : null}
+                </div>,
+                document.body,
+              ) : null}
             </div>
           ) : (
             <div>
