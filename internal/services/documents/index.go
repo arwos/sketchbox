@@ -1,3 +1,8 @@
+/*
+ *  Copyright (c) 2026 Mikhail Knyazhev <markus621@yandex.com>. All rights reserved.
+ *  Use of this source code is governed by a GPL-3.0 license that can be found in the LICENSE file.
+ */
+
 package documents
 
 import (
@@ -20,7 +25,7 @@ import (
 
 const (
 	indexDatabaseName   = "index.sqlite"
-	indexSchemaVersion  = 1
+	indexSchemaVersion  = 2
 	indexQueryByteLimit = 4096
 )
 
@@ -36,6 +41,7 @@ var (
 // loading every page tree from JSON.
 type PageSummary struct {
 	ID        string
+	ProjectID string
 	Name      string
 	UpdatedAt time.Time
 }
@@ -54,7 +60,7 @@ func (s *Store) ListPages(ctx context.Context) ([]PageSummary, error) {
 		return nil, errors.New("page store is closed")
 	}
 	return queryPageSummaries(ctx, s.database, `
-		SELECT id, name, updated_at
+		SELECT id, project_id, name, updated_at
 		FROM pages
 		ORDER BY name_key, id`)
 }
@@ -88,7 +94,7 @@ func (s *Store) SearchPages(ctx context.Context, query string) ([]PageSummary, e
 		return nil, errors.New("page store is closed")
 	}
 	return queryPageSummaries(ctx, s.database, `
-		SELECT id, name, updated_at
+		SELECT id, project_id, name, updated_at
 		FROM pages
 		WHERE instr(name_key, ?) > 0
 		ORDER BY name_key, id`, strings.ToLower(query))
@@ -99,13 +105,15 @@ func (s *Store) indexPage(ctx context.Context, page Page) error {
 		return errors.New("SQLite page index is not open")
 	}
 	_, err := s.database.ExecContext(ctx, `
-		INSERT INTO pages (id, name, name_key, updated_at)
-		VALUES (?, ?, ?, ?)
+		INSERT INTO pages (id, project_id, name, name_key, updated_at)
+		VALUES (?, ?, ?, ?, ?)
 		ON CONFLICT(id) DO UPDATE SET
+			project_id = excluded.project_id,
 			name = excluded.name,
 			name_key = excluded.name_key,
 			updated_at = excluded.updated_at`,
 		page.ID,
+		page.ProjectID,
 		page.Name,
 		strings.ToLower(page.Name),
 		page.UpdatedAt.UTC().Format(time.RFC3339Nano),
@@ -323,8 +331,38 @@ func hasExpectedIndexSchema(database *sql.DB) (bool, error) {
 	if err := rows.Err(); err != nil {
 		return false, err
 	}
-	for _, name := range []string{"id", "name", "name_key", "updated_at"} {
+	for _, name := range []string{"id", "project_id", "name", "name_key", "updated_at"} {
 		if !columns[name] {
+			return false, nil
+		}
+	}
+	projectRows, err := database.Query(`PRAGMA table_info(projects)`)
+	if err != nil {
+		return false, err
+	}
+	projectColumns := make(map[string]bool, 3)
+	for projectRows.Next() {
+		var cid, notNull, primaryKey int
+		var name, dataType string
+		var defaultValue sql.NullString
+		if err := projectRows.Scan(&cid, &name, &dataType, &notNull, &defaultValue, &primaryKey); err != nil {
+			_ = projectRows.Close()
+			return false, err
+		}
+		projectColumns[name] = strings.EqualFold(dataType, "TEXT")
+		if name == "id" {
+			projectColumns[name] = projectColumns[name] && primaryKey == 1
+		}
+	}
+	if err := projectRows.Err(); err != nil {
+		_ = projectRows.Close()
+		return false, err
+	}
+	if err := projectRows.Close(); err != nil {
+		return false, err
+	}
+	for _, name := range []string{"id", "name", "name_key"} {
+		if !projectColumns[name] {
 			return false, nil
 		}
 	}
@@ -403,13 +441,13 @@ func rebuildPageIndex(database *sql.DB, pages []Page) error {
 		return err
 	}
 	statement, err := transaction.Prepare(`
-		INSERT INTO pages (id, name, name_key, updated_at)
-		VALUES (?, ?, ?, ?)`)
+		INSERT INTO pages (id, project_id, name, name_key, updated_at)
+		VALUES (?, ?, ?, ?, ?)`)
 	if err != nil {
 		return err
 	}
 	for _, page := range pages {
-		if _, err := statement.Exec(page.ID, page.Name, strings.ToLower(page.Name), page.UpdatedAt.UTC().Format(time.RFC3339Nano)); err != nil {
+		if _, err := statement.Exec(page.ID, page.ProjectID, page.Name, strings.ToLower(page.Name), page.UpdatedAt.UTC().Format(time.RFC3339Nano)); err != nil {
 			_ = statement.Close()
 			return err
 		}
@@ -421,7 +459,7 @@ func rebuildPageIndex(database *sql.DB, pages []Page) error {
 }
 
 func indexMatchesPages(database *sql.DB, pages []Page) (bool, error) {
-	rows, err := database.Query(`SELECT id, name, name_key, updated_at FROM pages ORDER BY id`)
+	rows, err := database.Query(`SELECT id, project_id, name, name_key, updated_at FROM pages ORDER BY id`)
 	if err != nil {
 		return false, err
 	}
@@ -431,12 +469,12 @@ func indexMatchesPages(database *sql.DB, pages []Page) (bool, error) {
 		if index >= len(pages) {
 			return false, nil
 		}
-		var id, name, nameKey, updatedAt string
-		if err := rows.Scan(&id, &name, &nameKey, &updatedAt); err != nil {
+		var id, projectID, name, nameKey, updatedAt string
+		if err := rows.Scan(&id, &projectID, &name, &nameKey, &updatedAt); err != nil {
 			return false, err
 		}
 		page := pages[index]
-		if id != page.ID || name != page.Name || nameKey != strings.ToLower(page.Name) || updatedAt != page.UpdatedAt.UTC().Format(time.RFC3339Nano) {
+		if id != page.ID || projectID != page.ProjectID || name != page.Name || nameKey != strings.ToLower(page.Name) || updatedAt != page.UpdatedAt.UTC().Format(time.RFC3339Nano) {
 			return false, nil
 		}
 		index++
@@ -457,7 +495,7 @@ func queryPageSummaries(ctx context.Context, database *sql.DB, query string, arg
 	for rows.Next() {
 		var page PageSummary
 		var updatedAt string
-		if err := rows.Scan(&page.ID, &page.Name, &updatedAt); err != nil {
+		if err := rows.Scan(&page.ID, &page.ProjectID, &page.Name, &updatedAt); err != nil {
 			return nil, fmt.Errorf("read SQLite page index row: %w", err)
 		}
 		page.UpdatedAt, err = time.Parse(time.RFC3339Nano, updatedAt)

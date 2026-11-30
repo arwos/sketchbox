@@ -1,3 +1,8 @@
+/*
+ *  Copyright (c) 2026 Mikhail Knyazhev <markus621@yandex.com>. All rights reserved.
+ *  Use of this source code is governed by a GPL-3.0 license that can be found in the LICENSE file.
+ */
+
 package documents
 
 import (
@@ -13,8 +18,9 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/arwos/sketchbox/internal/services/componentcatalog"
 	"go.osspkg.com/validate"
+
+	"github.com/arwos/sketchbox/internal/services/componentcatalog"
 )
 
 const CurrentSchemaVersion = 2
@@ -39,12 +45,19 @@ func (e *UnsupportedSchemaVersionError) Error() string {
 type Page struct {
 	SchemaVersion int       `json:"schemaVersion"`
 	ID            string    `json:"id"`
+	ProjectID     string    `json:"projectId"`
 	Name          string    `json:"name"`
 	CreatedAt     time.Time `json:"createdAt"`
 	UpdatedAt     time.Time `json:"updatedAt"`
 	Revision      uint64    `json:"revision"`
 	Nodes         []Node    `json:"nodes"`
 	migrated      bool
+}
+
+// Project stores the user-facing name and stable ID shared by its pages.
+type Project struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // Node is a component instance in the page tree. Component types are kept as
@@ -147,6 +160,7 @@ func getValidator() (*validate.Validator, error) {
 			})},
 			validate.Rule{Name: "schema-version", Handle: validate.HandlerFunc(validateSchemaVersion)},
 			validate.Rule{Name: "nonblank-string", Handle: validate.HandlerFunc(validateNonblankString)},
+			validate.Rule{Name: "project-name", Handle: validate.HandlerFunc(validateProjectName)},
 			validate.Rule{Name: "revision", Handle: validate.HandlerFunc(validateRevision)},
 			validate.Rule{Name: "timestamp", Handle: validate.HandlerFunc(validateTimestamp)},
 			validate.Rule{Name: "timestamp-order", Handle: validate.HandlerFunc(validateTimestampOrder)},
@@ -176,6 +190,30 @@ func getValidator() (*validate.Validator, error) {
 	return pageValidator, validatorErr
 }
 
+func (p Project) Validate() error {
+	v, err := getValidator()
+	if err != nil {
+		return fmt.Errorf("initialize project validator: %w", err)
+	}
+	for path, value := range map[string]string{"id": p.ID, "name": p.Name} {
+		if err := require(context.Background(), v, "nonblank-string", value, path); err != nil {
+			return err
+		}
+	}
+	return require(context.Background(), v, "project-name", p.Name, "name")
+}
+
+func validateProjectName(_ context.Context, value any, _ ...any) error {
+	name, ok := value.(string)
+	if !ok {
+		return fmt.Errorf("expected string project name, got %T", value)
+	}
+	if len([]rune(name)) > 120 {
+		return errors.New("must contain at most 120 characters")
+	}
+	return nil
+}
+
 // Validate checks schema and tree invariants through go.osspkg.com/validate.
 func (p Page) Validate() error {
 	v, err := getValidator()
@@ -202,6 +240,11 @@ func validatePage(ctx context.Context, v *validate.Validator, page Page) error {
 	}
 	for _, check := range checks {
 		if err := require(ctx, v, check.name, check.value, check.path); err != nil {
+			return err
+		}
+	}
+	if page.ProjectID != "" {
+		if err := require(ctx, v, "nonblank-string", page.ProjectID, "projectId"); err != nil {
 			return err
 		}
 	}

@@ -1,3 +1,8 @@
+/*
+ *  Copyright (c) 2026 Mikhail Knyazhev <markus621@yandex.com>. All rights reserved.
+ *  Use of this source code is governed by a GPL-3.0 license that can be found in the LICENSE file.
+ */
+
 package sketch
 
 import (
@@ -16,6 +21,18 @@ func (c *Controller) CreatePage(name string) (documents.Page, error) {
 
 // CreatePageFrom creates and persists a page, then publishes it to subscribers.
 func (c *Controller) CreatePageFrom(name string, source string) (documents.Page, error) {
+	project, err := c.store.DefaultProject()
+	if err != nil {
+		return documents.Page{}, err
+	}
+	return c.CreatePageFromProject(name, project.ID, source)
+}
+
+func (c *Controller) CreatePageInProject(name, projectID string) (documents.Page, error) {
+	return c.CreatePageFromProject(name, projectID, "ui")
+}
+
+func (c *Controller) CreatePageFromProject(name, projectID, source string) (documents.Page, error) {
 	name = strings.TrimSpace(name)
 	id, err := newPageID()
 	if err != nil {
@@ -25,6 +42,7 @@ func (c *Controller) CreatePageFrom(name string, source string) (documents.Page,
 	page := documents.Page{
 		SchemaVersion: documents.CurrentSchemaVersion,
 		ID:            id,
+		ProjectID:     strings.TrimSpace(projectID),
 		Name:          name,
 		CreatedAt:     now,
 		UpdatedAt:     now,

@@ -7,6 +7,13 @@ description: Read Sketchbox sketches through MCP, edit them safely, or implement
 
 Use the Sketchbox MCP server to work with wireframe documents. For page implementation, use the `implement_page` MCP prompt when available or follow the same workflow below.
 
+## Choose a project and page
+
+1. Call `list_projects` and select a project by its stable ID. If it does not exist, call `create_project` with its name and use the returned ID.
+2. Call `list_pages` to find a page in that project; page summaries include `projectId`.
+3. If needed, call `create_page` with the page name and selected `projectId`. Omitting `projectId` uses the default project. Creating a project alone does not create a page.
+4. Use the page ID for subsequent reads and mutations. Do not rely on names as identifiers.
+
 ## Edit a sketch
 
 1. Read the latest page with `get_page` and the component catalog with `get_component_catalog`.

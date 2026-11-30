@@ -1,3 +1,8 @@
+/*
+ *  Copyright (c) 2026 Mikhail Knyazhev <markus621@yandex.com>. All rights reserved.
+ *  Use of this source code is governed by a GPL-3.0 license that can be found in the LICENSE file.
+ */
+
 package settings
 
 import (
@@ -20,8 +25,10 @@ const (
 )
 
 type Settings struct {
-	Port       uint16 `unic:"port,default=8080"`
-	MCPEnabled bool   `unic:"mcp_enabled"`
+	Port           uint16   `unic:"port,default=8080"`
+	ListenHost     string   `unic:"listen_host,omitempty"`
+	MCPEnabled     bool     `unic:"mcp_enabled"`
+	AllowedOrigins []string `unic:"allowed_origins,omitempty"`
 }
 
 func DefaultConfigPath() (string, error) {
@@ -56,15 +63,21 @@ func Load(path string) (Settings, error) {
 	if configuration.Port == 0 {
 		return Settings{}, fmt.Errorf("parse Sketchbox config %q: port must be between 1 and 65535", path)
 	}
+	if configuration.ListenHost != "" && net.ParseIP(configuration.ListenHost) == nil {
+		return Settings{}, fmt.Errorf("parse Sketchbox config %q: listen_host must be an IP address", path)
+	}
 	return configuration, nil
 }
 
 func (configuration Settings) HTTPAddress() string {
-	listenHost := defaultListenHost
-	// Compose sets this override inside the container; its published host port
-	// is separately constrained to loopback in deploy/compose.yaml.
-	if os.Getenv(containerListenHostEnv) == "0.0.0.0" {
-		listenHost = "0.0.0.0"
+	listenHost := configuration.ListenHost
+	if listenHost == "" {
+		listenHost = defaultListenHost
+		// Compose sets this override inside the container; its published host
+		// port is separately constrained to loopback in deploy/compose.yaml.
+		if os.Getenv(containerListenHostEnv) == "0.0.0.0" {
+			listenHost = "0.0.0.0"
+		}
 	}
 	return net.JoinHostPort(listenHost, strconv.FormatUint(uint64(configuration.Port), 10))
 }

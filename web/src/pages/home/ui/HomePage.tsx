@@ -11,19 +11,25 @@ import {
   countPageNodes,
   connectPage,
   createPage,
+  createProject,
   deletePage,
+  deleteProject,
   findNodeLocation,
   hasPageDragPayload,
   insertPageNode,
   listPages,
+  listProjects,
+  loadPage,
   movePageNode,
   readPageDragPayload,
   removePageNode,
+  renameProject,
+  savePage,
   PageRPCError,
   setPageDragPayload,
   updatePageNode,
 } from "@/entities/page";
-import type { Dimension, NodeDropTarget, NodePlacement, PageActivity, PageConnectionStatus, PageDocument, PageDragPayload, PageNode, PageRealtimeSession, PageSummary } from "@/entities/page";
+import type { Dimension, NodeDropTarget, NodePlacement, PageActivity, PageConnectionStatus, PageDocument, PageDragPayload, PageNode, PageRealtimeSession, PageSummary, ProjectSummary } from "@/entities/page";
 import { ComponentPalette } from "@/widgets/component-palette";
 import { PageInspector } from "@/widgets/page-inspector";
 
@@ -31,6 +37,9 @@ interface PageRoute {
   pageID: string | null;
   valid: boolean;
 }
+
+type NameDialogState = { entity: "project" | "page"; action: "create" | "rename"; targetID?: string };
+type DeleteTarget = { entity: "project" | "page"; id: string; name: string };
 
 const canvasPresets = [
   { id: "desktop", label: "Desktop", width: 1440, height: 900 },
@@ -154,16 +163,6 @@ function orderedChildren(parent: PageNode): PageNode[] {
 function dragLeftTarget(event: DragEvent<HTMLElement>): boolean {
   const relatedTarget = event.relatedTarget;
   return !(relatedTarget instanceof Node && event.currentTarget.contains(relatedTarget));
-}
-
-function nextPageName(pages: readonly PageSummary[]): string {
-  const names = new Set(pages.map((page) => page.name.toLocaleLowerCase()));
-  let number = 1;
-  while (true) {
-    const name = number === 1 ? "Новый прототип" : `Новый прототип ${number}`;
-    if (!names.has(name.toLocaleLowerCase())) return name;
-    number += 1;
-  }
 }
 
 function activityActor(source: PageActivity["source"]): string {
@@ -518,6 +517,16 @@ export function HomePage() {
   const [route, setRoute] = useState(readPageRoute);
   const [isLayerPopoverOpen, setIsLayerPopoverOpen] = useState(false);
   const [layerPopoverPosition, setLayerPopoverPosition] = useState({ top: 0, left: 0 });
+  const [isProjectPickerOpen, setIsProjectPickerOpen] = useState(false);
+  const [projectPickerPosition, setProjectPickerPosition] = useState({ top: 0, left: 0 });
+  const [projects, setProjects] = useState<ProjectSummary[]>([]);
+  const [projectDraftID, setProjectDraftID] = useState("");
+  const [pageDraftID, setPageDraftID] = useState("");
+  const [nameDialog, setNameDialog] = useState<NameDialogState | null>(null);
+  const [nameDraft, setNameDraft] = useState("");
+  const [isNameDialogBusy, setIsNameDialogBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
+  const [isDeletingSelection, setIsDeletingSelection] = useState(false);
   const [pages, setPages] = useState<PageSummary[]>([]);
   const [page, setPage] = useState<PageDocument | null>(null);
   const [selectedNodeID, setSelectedNodeID] = useState("");
@@ -525,13 +534,7 @@ export function HomePage() {
   const [canvasPresetID, setCanvasPresetID] = useState<CanvasPresetID>(readCanvasPreset);
   const [canvasHeight, setCanvasHeight] = useState<number>(canvasPresets[0].height);
   const [rootDropActive, setRootDropActive] = useState(false);
-  const [isPageListLoading, setIsPageListLoading] = useState(true);
   const [isPageLoading, setIsPageLoading] = useState(Boolean(route.pageID));
-  const [isCreatingPage, setIsCreatingPage] = useState(false);
-  const [isRenameDialogOpen, setIsRenameDialogOpen] = useState(false);
-  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [isDeletingPage, setIsDeletingPage] = useState(false);
-  const [renameDraft, setRenameDraft] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<PageConnectionStatus>("disconnected");
   const [mcpEnabled, setMCPEnabled] = useState<boolean | null>(null);
@@ -551,6 +554,8 @@ export function HomePage() {
   const canvasFrameRef = useRef<HTMLDivElement>(null);
   const layerButtonRef = useRef<HTMLButtonElement>(null);
   const layerPopoverRef = useRef<HTMLDivElement>(null);
+  const projectPickerButtonRef = useRef<HTMLButtonElement>(null);
+  const projectPickerRef = useRef<HTMLDivElement>(null);
   const canvasSizeBasisRef = useRef("");
   editingEnabledRef.current = editingEnabled;
 
@@ -595,6 +600,48 @@ export function HomePage() {
       window.removeEventListener("keydown", handleKeyDown);
     };
   }, [isLayerPopoverOpen]);
+
+  useLayoutEffect(() => {
+    if (!isProjectPickerOpen) return;
+    function positionPicker() {
+      const button = projectPickerButtonRef.current;
+      if (!button) return;
+      const width = Math.min(520, window.innerWidth - 16);
+      const maxHeight = Math.min(window.innerHeight * 0.8, window.innerHeight - 16);
+      const rect = button.getBoundingClientRect();
+      setProjectPickerPosition({
+        top: Math.max(8, Math.min(rect.bottom + 8, window.innerHeight - maxHeight - 8)),
+        left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)),
+      });
+    }
+    positionPicker();
+    window.addEventListener("resize", positionPicker);
+    window.addEventListener("scroll", positionPicker, true);
+    return () => {
+      window.removeEventListener("resize", positionPicker);
+      window.removeEventListener("scroll", positionPicker, true);
+    };
+  }, [isProjectPickerOpen]);
+
+  useEffect(() => {
+    if (!isProjectPickerOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Node && (projectPickerRef.current?.contains(target) || projectPickerButtonRef.current?.contains(target))) return;
+      setIsProjectPickerOpen(false);
+    }
+    function handleKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key !== "Escape" || nameDialog || deleteTarget) return;
+      setIsProjectPickerOpen(false);
+      projectPickerButtonRef.current?.focus();
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isProjectPickerOpen, nameDialog, deleteTarget]);
 
   useLayoutEffect(() => {
     const preset = canvasPresets.find((item) => item.id === canvasPresetID) ?? canvasPresets[0];
@@ -650,9 +697,20 @@ export function HomePage() {
       })
       .catch((cause: unknown) => {
         if (active) setPageListError(cause instanceof Error ? cause.message : "Не удалось загрузить список страниц");
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    listProjects()
+      .then((result) => {
+        if (active) setProjects(result);
       })
-      .finally(() => {
-        if (active) setIsPageListLoading(false);
+      .catch((cause: unknown) => {
+        if (active) setPageListError(cause instanceof Error ? cause.message : "Не удалось загрузить список проектов");
       });
     return () => {
       active = false;
@@ -704,7 +762,7 @@ export function HomePage() {
         }
         if (nextUndoAvailable !== undefined) setUndoAvailable(nextUndoAvailable);
         setPages((currentPages) => {
-          const summary = { id: updatedPage.id, name: updatedPage.name, updatedAt: updatedPage.updatedAt };
+          const summary = { id: updatedPage.id, projectId: updatedPage.projectId, name: updatedPage.name, updatedAt: updatedPage.updatedAt };
           const found = currentPages.some((item) => item.id === updatedPage.id);
           return (found
             ? currentPages.map((item) => item.id === updatedPage.id ? summary : item)
@@ -799,109 +857,168 @@ export function HomePage() {
     }
   }
 
-  async function handleCreatePage() {
-    setIsCreatingPage(true);
+  function openProjectPicker() {
+    const initialProjectID = page?.projectId ?? projects[0]?.id ?? "";
+    setProjectDraftID(initialProjectID);
+    setPageDraftID(page && page.projectId === initialProjectID ? page.id : pages.find((item) => item.projectId === initialProjectID)?.id ?? "");
+    setIsProjectPickerOpen(true);
+    Promise.all([listProjects(), listPages()]).then(([nextProjects, nextPages]) => {
+      setProjects(nextProjects);
+      setPages(nextPages);
+      const nextProjectID = nextProjects.some((project) => project.id === initialProjectID) ? initialProjectID : nextProjects[0]?.id ?? "";
+      const preferredPageID = page?.id ?? pageDraftID;
+      setProjectDraftID(nextProjectID);
+      setPageDraftID(nextPages.find((summary) => summary.id === preferredPageID && summary.projectId === nextProjectID)?.id
+        ?? nextPages.find((summary) => summary.projectId === nextProjectID)?.id
+        ?? "");
+    }).catch((cause: unknown) => {
+      setPageListError(cause instanceof Error ? cause.message : "Не удалось обновить проекты и страницы");
+    });
+  }
+
+  function changeDraftProject(projectID: string) {
+    setProjectDraftID(projectID);
+    setPageDraftID(pages.find((item) => item.projectId === projectID)?.id ?? "");
+  }
+
+  function beginNameDialog(entity: "project" | "page", action: "create" | "rename") {
+    const targetID = entity === "project" ? projectDraftID : pageDraftID;
+    const currentName = entity === "project"
+      ? projects.find((item) => item.id === targetID)?.name
+      : pages.find((item) => item.id === targetID)?.name;
+    if (action === "rename" && !targetID) return;
+    setNameDraft(action === "rename" ? currentName ?? "" : "");
+    setNameDialog({ entity, action, targetID: action === "rename" ? targetID : undefined });
+    setIsProjectPickerOpen(false);
     setError("");
-    try {
-      const createdPage = await createPage(nextPageName(pages));
-      setPages((current) => [...current, {
-        id: createdPage.id,
-        name: createdPage.name,
-        updatedAt: createdPage.updatedAt,
-      }].sort((left, right) => left.name.localeCompare(right.name)));
-      pageRef.current = createdPage;
-      setPage(createdPage);
-      selectNode("");
-      navigateToPage(createdPage.id);
-      setAnnouncement(`${createdPage.name} создана`);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Не удалось создать страницу");
-    } finally {
-      setIsCreatingPage(false);
-    }
   }
 
-  function handleRenamePage() {
-    const current = pageRef.current;
-    if (!current) return;
-    setRenameDraft(current.name);
-    setIsRenameDialogOpen(true);
+  function requestDelete(entity: "project" | "page") {
+    const id = entity === "project" ? projectDraftID : pageDraftID;
+    const name = entity === "project"
+      ? projects.find((item) => item.id === id)?.name
+      : pages.find((item) => item.id === id)?.name;
+    if (!id || !name) return;
+    setDeleteTarget({ entity, id, name });
+    setIsProjectPickerOpen(false);
   }
 
-  async function handleDeletePage() {
-    const current = pageRef.current;
-    if (!current || isDeletingPage) return;
-    setIsDeletingPage(true);
-    setError("");
-    try {
-      await saveQueue.current;
-      await deletePage(current.id);
-      const remainingPages = pages.filter((item) => item.id !== current.id);
-      setPages(remainingPages);
-      setIsDeleteDialogOpen(false);
-      pageRealtimeRef.current?.close();
-      pageRealtimeRef.current = null;
-      pageRef.current = null;
-      setPage(null);
-      selectNode("");
-      setAnnouncement(`Прототип «${current.name}» удалён`);
-      const nextPage = remainingPages[0];
-      if (nextPage) {
-        navigateToPage(nextPage.id);
-      } else {
-        window.history.pushState(null, "", "/");
-        setRoute({ pageID: null, valid: true });
-      }
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Не удалось удалить прототип");
-    } finally {
-      setIsDeletingPage(false);
-    }
-  }
-
-  function submitRenamePage(event: FormEvent<HTMLFormElement>) {
+  async function submitNameDialog(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const current = pageRef.current;
-    if (!current) return;
-    const name = renameDraft.trim();
-    if (!name || name === current.name) return;
-
-    setIsSaving(true);
-    const targetPageID = current.id;
-    const saveRename = async () => {
-      const latest = pageRef.current;
-      if (!latest || latest.id !== targetPageID) return;
-      const nextPage: PageDocument = { ...latest, name };
-      pageRef.current = nextPage;
-      setPage(nextPage);
-      setIsSaving(true);
-      setError("");
-      try {
-        const session = pageRealtimeRef.current;
-        if (!session) throw new Error("Канал страницы отключён. Дождитесь переподключения и повторите действие.");
-        const { page: savedPage } = await session.save(nextPage);
-        if (pageRef.current?.id === targetPageID && pageRef.current.revision <= savedPage.revision) {
+    if (!nameDialog) return;
+    const name = nameDraft.trim();
+    if (!name) return;
+    setIsNameDialogBusy(true);
+    setError("");
+    try {
+      if (nameDialog.entity === "project") {
+        const project = nameDialog.action === "create"
+          ? await createProject(name)
+          : await renameProject(nameDialog.targetID ?? "", name);
+        setProjects((current) => (nameDialog.action === "create"
+          ? [...current, project]
+          : current.map((item) => item.id === project.id ? project : item))
+          .sort((left, right) => left.name.localeCompare(right.name)));
+        if (nameDialog.action === "create") {
+          setProjectDraftID(project.id);
+          setPageDraftID("");
+        }
+        setAnnouncement(nameDialog.action === "create" ? `Проект «${project.name}» создан` : `Проект переименован: ${project.name}`);
+      } else if (nameDialog.action === "create") {
+        if (!projectDraftID) throw new Error("Сначала создайте или выберите проект.");
+        const createdPage = await createPage(name, projectDraftID);
+        setPages((current) => [...current, {
+          id: createdPage.id,
+          projectId: createdPage.projectId,
+          name: createdPage.name,
+          updatedAt: createdPage.updatedAt,
+        }].sort((left, right) => left.name.localeCompare(right.name)));
+        setPageDraftID(createdPage.id);
+        setAnnouncement(`Страница «${createdPage.name}» создана`);
+      } else {
+        const targetID = nameDialog.targetID ?? "";
+        await saveQueue.current;
+        const currentPage = await loadPage(targetID);
+        const savedPage = await savePage({ ...currentPage, name });
+        setPages((current) => current.map((item) => item.id === targetID
+          ? { ...item, name: savedPage.name, updatedAt: savedPage.updatedAt }
+          : item).sort((left, right) => left.name.localeCompare(right.name)));
+        if (pageRef.current?.id === targetID) {
           pageRef.current = savedPage;
           setPage(savedPage);
         }
-        setPages((currentPages) => currentPages
-          .map((summary) => summary.id === savedPage.id
-            ? { id: savedPage.id, name: savedPage.name, updatedAt: savedPage.updatedAt }
-            : summary)
-          .sort((left, right) => left.name.localeCompare(right.name)));
-        setAnnouncement(`Прототип переименован: ${savedPage.name}`);
-        setIsRenameDialogOpen(false);
-      } catch (cause) {
-        if (pageRef.current?.id === targetPageID && pageRef.current.name === name) {
-          pageRef.current = latest;
-          setPage(latest);
-        }
-        setError(cause instanceof Error ? cause.message : "Не удалось переименовать прототип");
-      } finally {
-        setIsSaving(false);
+        setAnnouncement(`Страница переименована: ${savedPage.name}`);
       }
-    };
-    saveQueue.current = saveQueue.current.then(saveRename, saveRename);
+      setNameDialog(null);
+      setIsProjectPickerOpen(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Не удалось сохранить название");
+    } finally {
+      setIsNameDialogBusy(false);
+    }
+  }
+
+  async function handleDeleteSelection() {
+    if (!deleteTarget || isDeletingSelection) return;
+    setIsDeletingSelection(true);
+    setError("");
+    try {
+      if (deleteTarget.entity === "page") {
+        await saveQueue.current;
+        await deletePage(deleteTarget.id);
+        const deletedPage = pages.find((item) => item.id === deleteTarget.id);
+        const remainingPages = pages.filter((item) => item.id !== deleteTarget.id);
+        setPages(remainingPages);
+        if (pageRef.current?.id === deleteTarget.id) {
+          pageRealtimeRef.current?.close();
+          pageRealtimeRef.current = null;
+          pageRef.current = null;
+          setPage(null);
+          selectNode("");
+          const nextPage = remainingPages.find((item) => item.projectId === deletedPage?.projectId)
+            ?? remainingPages.find((item) => item.projectId === projectDraftID)
+            ?? remainingPages[0];
+          if (nextPage) navigateToPage(nextPage.id);
+          else {
+            window.history.pushState(null, "", "/");
+            setRoute({ pageID: null, valid: true });
+          }
+        }
+        if (pageDraftID === deleteTarget.id) setPageDraftID(remainingPages.find((item) => item.projectId === deletedPage?.projectId)?.id ?? "");
+        setAnnouncement(`Страница «${deleteTarget.name}» удалена`);
+      } else {
+        await saveQueue.current;
+        const result = await deleteProject(deleteTarget.id);
+        const removedPageIDs = new Set(result.deletedPageIds);
+        const remainingPages = pages.filter((item) => !removedPageIDs.has(item.id));
+        const remainingProjects = projects.filter((item) => item.id !== deleteTarget.id);
+        setPages(remainingPages);
+        setProjects(remainingProjects);
+        if (pageRef.current && removedPageIDs.has(pageRef.current.id)) {
+          pageRealtimeRef.current?.close();
+          pageRealtimeRef.current = null;
+          pageRef.current = null;
+          setPage(null);
+          selectNode("");
+          const nextPage = remainingPages[0];
+          if (nextPage) navigateToPage(nextPage.id);
+          else {
+            window.history.pushState(null, "", "/");
+            setRoute({ pageID: null, valid: true });
+          }
+        }
+        const nextProjectID = remainingProjects[0]?.id ?? "";
+        setProjectDraftID(nextProjectID);
+        setPageDraftID(remainingPages.find((item) => item.projectId === nextProjectID)?.id ?? "");
+        setAnnouncement(`Проект «${deleteTarget.name}» и ${removedPageIDs.size} страниц удалены`);
+      }
+      setDeleteTarget(null);
+      setIsProjectPickerOpen(true);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Не удалось удалить проект или страницу");
+    } finally {
+      setIsDeletingSelection(false);
+    }
   }
 
   function enqueuePageMutation(mutate: PageNodeMutation, noChangeAnnouncement: string) {
@@ -933,7 +1050,7 @@ export function HomePage() {
           setPage(savedPage);
         }
         setPages((currentPages) => currentPages.map((summary) =>
-          summary.id === savedPage.id ? { id: savedPage.id, name: savedPage.name, updatedAt: savedPage.updatedAt } : summary,
+          summary.id === savedPage.id ? { id: savedPage.id, projectId: savedPage.projectId, name: savedPage.name, updatedAt: savedPage.updatedAt } : summary,
         ));
         setAnnouncement(result.announcement);
       } catch (cause) {
@@ -1120,7 +1237,9 @@ export function HomePage() {
   const selectedLocation = page && selectedNodeID ? findNodeLocation(page.nodes, selectedNodeID) : null;
   const selectedNode = selectedLocation?.node ?? null;
   const canvasPreset = canvasPresets.find((preset) => preset.id === canvasPresetID) ?? canvasPresets[0];
-  const routePageMissingFromList = route.pageID && page && !pages.some((summary) => summary.id === route.pageID);
+  const selectedProject = projects.find((project) => project.id === page?.projectId);
+  const projectButtonLabel = page ? `${selectedProject?.name ?? "Проект"} / ${page.name}` : "Выбрать проект";
+  const projectDraftPages = pages.filter((summary) => summary.projectId === projectDraftID);
   const canvasPresetControls = (
     <>
       <div role="group" aria-label="Размер холста" className="inline-flex rounded-md border border-neutral-300 bg-white p-1">
@@ -1166,64 +1285,20 @@ export function HomePage() {
           <span className="shrink-0 text-sm font-semibold tracking-tight">Sketchbox</span>
           <span className="hidden border-l border-neutral-300 pl-3 text-sm text-neutral-600 lg:inline">Редактор прототипов</span>
         </div>
-        <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
-          {page ? (
-            <button
-              type="button"
-              onClick={handleRenamePage}
-              disabled={isSaving || connectionStatus !== "connected"}
-              aria-label="Переименовать"
-              title="Переименовать"
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-neutral-300 text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="m15 5 4 4M4 20l4.2-.8L19 8.4a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z" />
-              </svg>
-            </button>
-          ) : null}
-          <label htmlFor="page-select" className="sr-only">Открыть страницу</label>
-          <select
-            id="page-select"
-            value={page?.id ?? ""}
-            onChange={(event) => event.target.value && navigateToPage(event.target.value)}
-            disabled={isPageListLoading || isPageLoading}
-            className="min-h-11 min-w-0 max-w-56 flex-1 rounded-md border border-neutral-300 bg-white px-2 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:bg-neutral-100 sm:flex-initial"
-          >
-            <option value="">{isPageListLoading ? "Загрузка страниц…" : "Выберите страницу"}</option>
-            {routePageMissingFromList ? <option value={page.id}>{page.name}</option> : null}
-            {pages.map((summary) => <option key={summary.id} value={summary.id}>{summary.name}</option>)}
-          </select>
-          <button
-            type="button"
-            onClick={handleCreatePage}
-            disabled={isCreatingPage || isPageListLoading}
-            aria-label={isCreatingPage ? "Создаём страницу" : "Новая страница"}
-            title="Новая страница"
-            className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-neutral-900 bg-neutral-950 text-white hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60"
-          >
-            {isCreatingPage ? (
-              <span aria-hidden="true" className="size-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
-            ) : (
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            )}
-          </button>
-          {page ? (
-            <button
-              type="button"
-              onClick={() => setIsDeleteDialogOpen(true)}
-              disabled={isSaving || isDeletingPage}
-              aria-label="Удалить прототип"
-              title="Удалить прототип"
-              className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-neutral-300 text-neutral-700 hover:border-red-700 hover:bg-red-50 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3" />
-              </svg>
-            </button>
-          ) : null}
-        </div>
+        <button
+          ref={projectPickerButtonRef}
+          type="button"
+          aria-haspopup="dialog"
+          aria-expanded={isProjectPickerOpen}
+          aria-controls="project-picker-popover"
+          onClick={() => isProjectPickerOpen ? setIsProjectPickerOpen(false) : openProjectPicker()}
+          title={projectButtonLabel}
+          className="inline-flex min-h-11 min-w-0 max-w-[min(28rem,calc(100vw-2rem))] items-center gap-2 rounded-md border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-800 hover:border-neutral-500 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+        >
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4 shrink-0" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M2 4.5h4l1.2 1.5H14v7H2zM2 7h12" /></svg>
+          <span className="truncate">{projectButtonLabel}</span>
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-3 shrink-0" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m4 6 4 4 4-4" /></svg>
+        </button>
       {page ? (
         <>
           <div className="flex shrink-0 flex-col gap-0 text-xs text-neutral-700">
@@ -1316,6 +1391,70 @@ export function HomePage() {
           </span>
         ) : null}
       </header>
+
+      {isProjectPickerOpen ? createPortal(
+        <div
+          ref={projectPickerRef}
+          id="project-picker-popover"
+          role="dialog"
+          aria-labelledby="project-picker-title"
+          className="fixed z-50 w-[min(32rem,calc(100vw-1rem))] overflow-y-auto rounded-lg border border-neutral-300 bg-white p-4 shadow-xl"
+          style={{ top: projectPickerPosition.top, left: projectPickerPosition.left, maxHeight: `calc(100vh - ${projectPickerPosition.top}px - 8px)` }}
+        >
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h2 id="project-picker-title" className="text-sm font-semibold text-neutral-950">Проект и страница</h2>
+              <p className="mt-0.5 text-xs text-neutral-500">Создавайте и упорядочивайте прототипы.</p>
+            </div>
+            <button type="button" onClick={() => setIsProjectPickerOpen(false)} aria-label="Закрыть выбор проекта" className="grid size-11 shrink-0 place-items-center rounded-md text-neutral-600 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+              <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="m4 4 8 8m0-8-8 8" /></svg>
+            </button>
+          </div>
+          <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="project-picker-project" className="text-xs font-medium text-neutral-700">Проект</label>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <select id="project-picker-project" value={projectDraftID} onChange={(event) => changeDraftProject(event.target.value)} className="min-h-11 min-w-0 flex-1 rounded-md border border-neutral-300 bg-white px-2 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+                  <option value="">Выберите проект</option>
+                  {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
+                </select>
+                <button type="button" onClick={() => beginNameDialog("project", "create")} aria-label="Создать проект" title="Создать проект" className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+                </button>
+                <button type="button" onClick={() => beginNameDialog("project", "rename")} disabled={!projectDraftID} aria-label="Переименовать проект" title="Переименовать проект" className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-40">
+                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="m10.5 2.5 3 3M2.5 13.5l3-.6 8-8a1.6 1.6 0 0 0-2.3-2.3l-8 8z" /></svg>
+                </button>
+                <button type="button" onClick={() => requestDelete("project")} disabled={!projectDraftID} aria-label="Удалить проект" title="Удалить проект" className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 text-neutral-700 hover:border-red-700 hover:bg-red-50 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-40">
+                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M3 4.5h10M6 4.5V3h4v1.5m-5.5 0 .6 8h5.8l.6-8" /></svg>
+                </button>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <label htmlFor="project-picker-page" className="text-xs font-medium text-neutral-700">Страница</label>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <select id="project-picker-page" value={pageDraftID} onChange={(event) => setPageDraftID(event.target.value)} disabled={!projectDraftID} className="min-h-11 min-w-0 flex-1 rounded-md border border-neutral-300 bg-white px-2 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:bg-neutral-100">
+                  <option value="">{projectDraftID ? "Выберите страницу" : "Сначала выберите проект"}</option>
+                  {projectDraftPages.map((summary) => <option key={summary.id} value={summary.id}>{summary.name}</option>)}
+                </select>
+                <button type="button" onClick={() => beginNameDialog("page", "create")} disabled={!projectDraftID} aria-label="Создать страницу" title="Создать страницу" className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-40">
+                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
+                </button>
+                <button type="button" onClick={() => beginNameDialog("page", "rename")} disabled={!pageDraftID} aria-label="Переименовать страницу" title="Переименовать страницу" className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-40">
+                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="m10.5 2.5 3 3M2.5 13.5l3-.6 8-8a1.6 1.6 0 0 0-2.3-2.3l-8 8z" /></svg>
+                </button>
+                <button type="button" onClick={() => requestDelete("page")} disabled={!pageDraftID} aria-label="Удалить страницу" title="Удалить страницу" className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 text-neutral-700 hover:border-red-700 hover:bg-red-50 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-40">
+                  <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M3 4.5h10M6 4.5V3h4v1.5m-5.5 0 .6 8h5.8l.6-8" /></svg>
+                </button>
+              </div>
+              {projectDraftID && projectDraftPages.length === 0 ? <p className="text-xs text-neutral-500">В проекте пока нет страниц. Создайте первую.</p> : null}
+            </div>
+          </div>
+          <div className="mt-5 flex justify-end border-t border-neutral-200 pt-3">
+            <button type="button" onClick={() => { if (pageDraftID) navigateToPage(pageDraftID); setIsProjectPickerOpen(false); }} disabled={!pageDraftID} className="min-h-11 rounded-md bg-neutral-950 px-4 text-sm font-medium text-white hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40">Выбрать</button>
+          </div>
+        </div>,
+        document.body,
+      ) : null}
 
       {error || pageListError ? (
         <div className="border-b border-neutral-300 bg-neutral-100 px-4 py-2 text-sm text-neutral-900" role="alert">
@@ -1436,70 +1575,77 @@ export function HomePage() {
           />
         </aside>
       </div>
-      {isRenameDialogOpen && page ? (
+      {nameDialog ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/40 p-4"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !isSaving) setIsRenameDialogOpen(false);
+            if (event.target === event.currentTarget && !isNameDialogBusy) setNameDialog(null);
           }}
           onKeyDown={(event) => {
-            if (event.key === "Escape" && !isSaving) setIsRenameDialogOpen(false);
+            if (event.key === "Escape" && !isNameDialogBusy) setNameDialog(null);
           }}
         >
           <form
             role="dialog"
             aria-modal="true"
-            aria-labelledby="rename-dialog-title"
-            onSubmit={submitRenamePage}
+            aria-labelledby="name-dialog-title"
+            onSubmit={submitNameDialog}
             className="w-full max-w-md rounded-lg border border-neutral-300 bg-white p-5 shadow-xl"
           >
-            <h2 id="rename-dialog-title" className="text-lg font-semibold">Переименовать прототип</h2>
-            <label htmlFor="rename-page-name" className="mt-4 block text-sm font-medium text-neutral-700">Название</label>
+            <h2 id="name-dialog-title" className="text-lg font-semibold">
+              {nameDialog.action === "create" ? "Создать" : "Переименовать"} {nameDialog.entity === "project" ? "проект" : "страницу"}
+            </h2>
+            <label htmlFor="managed-name" className="mt-4 block text-sm font-medium text-neutral-700">Название</label>
             <input
-              id="rename-page-name"
+              id="managed-name"
               autoFocus
               required
-              value={renameDraft}
-              onChange={(event) => setRenameDraft(event.target.value)}
-              disabled={isSaving}
+              maxLength={120}
+              value={nameDraft}
+              onChange={(event) => setNameDraft(event.target.value)}
+              disabled={isNameDialogBusy}
               className="mt-1 min-h-11 w-full rounded-md border border-neutral-300 px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:bg-neutral-100"
             />
             <div className="mt-5 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setIsRenameDialogOpen(false)}
-                disabled={isSaving}
+                onClick={() => setNameDialog(null)}
+                disabled={isNameDialogBusy}
                 className="min-h-11 rounded-md border border-neutral-300 px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:opacity-50"
               >
                 Отмена
               </button>
               <button
                 type="submit"
-                disabled={isSaving || !renameDraft.trim()}
+                disabled={isNameDialogBusy || !nameDraft.trim()}
                 className="min-h-11 rounded-md bg-neutral-950 px-3 text-sm font-medium text-white hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:opacity-50"
               >
-                {isSaving ? "Сохраняем…" : "Сохранить"}
+                {isNameDialogBusy ? "Сохраняем…" : nameDialog.action === "create" ? "Создать" : "Сохранить"}
               </button>
             </div>
           </form>
         </div>
       ) : null}
-      {isDeleteDialogOpen && page ? (
+      {deleteTarget ? (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-neutral-950/40 p-4"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget && !isDeletingPage) setIsDeleteDialogOpen(false);
+            if (event.target === event.currentTarget && !isDeletingSelection) setDeleteTarget(null);
           }}
           onKeyDown={(event) => {
-            if (event.key === "Escape" && !isDeletingPage) setIsDeleteDialogOpen(false);
+            if (event.key === "Escape" && !isDeletingSelection) setDeleteTarget(null);
           }}
         >
-          <div role="alertdialog" aria-modal="true" aria-labelledby="delete-page-title" aria-describedby="delete-page-description" className="w-full max-w-md rounded-lg border border-neutral-300 bg-white p-5 shadow-xl">
-            <h2 id="delete-page-title" className="text-lg font-semibold">Удалить прототип?</h2>
-            <p id="delete-page-description" className="mt-2 text-sm leading-6 text-neutral-600">Прототип «{page.name}» и его локальный JSON-файл будут удалены. Это действие нельзя отменить.</p>
+          <div role="alertdialog" aria-modal="true" aria-labelledby="delete-selection-title" aria-describedby="delete-selection-description" className="w-full max-w-md rounded-lg border border-neutral-300 bg-white p-5 shadow-xl">
+            <h2 id="delete-selection-title" className="text-lg font-semibold">Удалить {deleteTarget.entity === "project" ? "проект" : "страницу"}?</h2>
+            <p id="delete-selection-description" className="mt-2 text-sm leading-6 text-neutral-600">
+              {deleteTarget.entity === "project"
+                ? `Проект «${deleteTarget.name}» и ${pages.filter((item) => item.projectId === deleteTarget.id).length} страниц будут удалены без возможности восстановления.`
+                : `Страница «${deleteTarget.name}» будет удалена без возможности восстановления.`}
+            </p>
             <div className="mt-5 flex justify-end gap-2">
-              <button type="button" autoFocus onClick={() => setIsDeleteDialogOpen(false)} disabled={isDeletingPage} className="min-h-11 rounded-md border border-neutral-300 px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:opacity-50">Отмена</button>
-              <button type="button" onClick={handleDeletePage} disabled={isDeletingPage} className="min-h-11 rounded-md border border-red-800 bg-red-800 px-3 text-sm font-medium text-white hover:bg-red-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-800 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60">{isDeletingPage ? "Удаляем…" : "Удалить прототип"}</button>
+              <button type="button" autoFocus onClick={() => setDeleteTarget(null)} disabled={isDeletingSelection} className="min-h-11 rounded-md border border-neutral-300 px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:opacity-50">Отмена</button>
+              <button type="button" onClick={handleDeleteSelection} disabled={isDeletingSelection} className="min-h-11 rounded-md border border-red-800 bg-red-800 px-3 text-sm font-medium text-white hover:bg-red-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-800 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60">{isDeletingSelection ? "Удаляем…" : deleteTarget.entity === "project" ? "Удалить проект и страницы" : "Удалить страницу"}</button>
             </div>
           </div>
         </div>

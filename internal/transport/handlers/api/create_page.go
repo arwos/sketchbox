@@ -1,3 +1,8 @@
+/*
+ *  Copyright (c) 2026 Mikhail Knyazhev <markus621@yandex.com>. All rights reserved.
+ *  Use of this source code is governed by a GPL-3.0 license that can be found in the LICENSE file.
+ */
+
 package api
 
 import (
@@ -9,7 +14,8 @@ import (
 )
 
 type createPageRequest struct {
-	Name string `json:"name"`
+	Name      string `json:"name"`
+	ProjectID string `json:"projectId"`
 }
 
 func (h pageHandler) createPage(w http.ResponseWriter, r *http.Request) {
@@ -18,9 +24,9 @@ func (h pageHandler) createPage(w http.ResponseWriter, r *http.Request) {
 		writeDecodeError(w, err)
 		return
 	}
-	page, err := h.controller.CreatePage(request.Name)
+	page, err := h.controller.CreatePageInProject(request.Name, request.ProjectID)
 	if err != nil {
-		if errors.Is(err, sketch.ErrInvalidPage) {
+		if errors.Is(err, sketch.ErrInvalidPage) || errors.Is(err, documents.ErrProjectNotFound) {
 			writeAPIError(w, http.StatusBadRequest, err.Error())
 			return
 		}

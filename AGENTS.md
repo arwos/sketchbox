@@ -17,7 +17,7 @@
 - `make backend-build` — собирает `sketchbox` (`sketchbox.exe` на Windows). Если frontend build ещё не выполнялся, бинарник содержит fallback-страницу.
 - `make build` — последовательно собирает frontend и Go-бинарник со встроенными Vite assets.
 - `make run` — собирает frontend и запускает Go-сервис в foreground; по умолчанию UI доступен на `http://127.0.0.1:8080`.
-- `make run ARGS="-config /path/to/config.unic"` — запускает сервис с явным UNIC-файлом. По умолчанию читается `os.UserConfigDir()/sketchbox/config.unic`; отсутствие файла включает порт 8080. Любой порт привязан к `127.0.0.1`.
+- `make run ARGS="-config /path/to/config.unic"` — запускает сервис с явным UNIC-файлом. По умолчанию читается `os.UserConfigDir()/sketchbox/config.unic`; отсутствие файла включает порт 8080 и адрес `127.0.0.1`. Адрес можно изменить параметром `listen_host`.
 - `GOCACHE=/tmp/sketchbox-gocache go test ./...` и `GOCACHE=/tmp/sketchbox-gocache go vet ./...` — успешно на Linux.
 
 ## Дополнительная проверка F06-T02
@@ -30,7 +30,7 @@
 
 - Сначала `make build`, затем `podman build -f deploy/image/Containerfile -t localhost/sketchbox:local .`; Containerfile копирует готовый binary и собранные ресурсы.
 - Проверенная Compose-команда: из `deploy` выполнить `podman-compose -f compose.yaml config`, затем `podman-compose -f compose.yaml up -d`; остановка — `podman-compose -f compose.yaml down`. `down` сохраняет именованный volume; `down --volumes` удаляет данные.
-- Compose использует rootless `pasta`, порт хоста привязывается к loopback, данные приложения хранятся в `/var/lib/sketchbox`. Host override `SKETCHBOX_LISTEN_HOST=0.0.0.0` предназначен для контейнера; backend игнорирует другие значения и остаётся на `127.0.0.1` по умолчанию.
+- Compose использует rootless `pasta`, порт хоста привязывается к loopback, данные приложения хранятся в `/var/lib/sketchbox`. Host override `SKETCHBOX_LISTEN_HOST=0.0.0.0` предназначен для контейнера; при отсутствии `listen_host` backend использует `127.0.0.1` по умолчанию.
 - Runtime проверка F06-T03 прошла на Linux с Podman 5.4.2 и podman-compose 1.3.0. В managed workspace потребовались временные каталоги Podman runtime/storage; для обычной настройки использовать provider по выбору пользователя и учитывать, что `podman compose` передаёт вызов установленному внешнему Compose provider.
 
 ## Документация F06-T04 — установка и gateway

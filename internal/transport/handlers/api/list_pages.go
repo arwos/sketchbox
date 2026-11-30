@@ -1,3 +1,8 @@
+/*
+ *  Copyright (c) 2026 Mikhail Knyazhev <markus621@yandex.com>. All rights reserved.
+ *  Use of this source code is governed by a GPL-3.0 license that can be found in the LICENSE file.
+ */
+
 package api
 
 import (
@@ -7,6 +12,7 @@ import (
 
 type pageSummaryResponse struct {
 	ID        string    `json:"id"`
+	ProjectID string    `json:"projectId"`
 	Name      string    `json:"name"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
@@ -21,6 +27,7 @@ func (h pageHandler) listPages(w http.ResponseWriter, r *http.Request) {
 	for _, page := range pages {
 		response = append(response, pageSummaryResponse{
 			ID:        page.ID,
+			ProjectID: page.ProjectID,
 			Name:      page.Name,
 			UpdatedAt: page.UpdatedAt,
 		})

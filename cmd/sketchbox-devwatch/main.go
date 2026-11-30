@@ -1,3 +1,8 @@
+/*
+ *  Copyright (c) 2026 Mikhail Knyazhev <markus621@yandex.com>. All rights reserved.
+ *  Use of this source code is governed by a GPL-3.0 license that can be found in the LICENSE file.
+ */
+
 // Command sketchbox-devwatch rebuilds and restarts Sketchbox on filesystem events.
 package main
 
@@ -112,7 +117,7 @@ func stop(child *exec.Cmd, done <-chan error) {
 func watchTree(watcher *fsnotify.Watcher, path string) error {
 	return filepath.WalkDir(path, func(current string, entry fs.DirEntry, err error) error {
 		if err != nil {
-			return nil
+			return nil //nolint: nilerr
 		}
 		if entry.IsDir() {
 			if current != path && ignoredDirectory(entry.Name()) {

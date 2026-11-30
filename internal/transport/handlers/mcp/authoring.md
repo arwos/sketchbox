@@ -1,5 +1,13 @@
 # Sketchbox authoring and implementation guide
 
+## Choosing a project and page
+
+1. Call `list_projects` to get project names and stable IDs. Projects organize pages; keep the selected `projectId` for subsequent page operations.
+2. If the intended project does not exist, call `create_project` with its name, then use the returned project's ID. Creating a project does not create a page.
+3. Call `list_pages` to find pages. Each summary includes its `projectId`; choose a page from the intended project.
+4. If a page is needed, call `create_page` with `name` and the selected `projectId`. Omitting `projectId` creates the page in the default project.
+5. Continue with the editing workflow below using the returned page ID. Project and page IDs are stable identifiers; do not infer them from names.
+
 ## Editing a Sketchbox document
 
 1. Call `get_page` to read its latest document and revision.

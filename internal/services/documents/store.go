@@ -1,3 +1,8 @@
+/*
+ *  Copyright (c) 2026 Mikhail Knyazhev <markus621@yandex.com>. All rights reserved.
+ *  Use of this source code is governed by a GPL-3.0 license that can be found in the LICENSE file.
+ */
+
 package documents
 
 import (
@@ -77,6 +82,27 @@ func NewStore(dataDirectory string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open Sketchbox page index: %w", err)
 	}
+	if err := store.ensureDefaultProject(); err != nil {
+		_ = store.database.Close()
+		return nil, fmt.Errorf("ensure Sketchbox default project: %w", err)
+	}
+	for _, page := range pages {
+		if page.ProjectID != "" {
+			if store.projectExists(page.ProjectID) {
+				continue
+			}
+			if err := store.restoreMissingProject(page.ProjectID); err != nil {
+				_ = store.database.Close()
+				return nil, fmt.Errorf("restore project for page %q: %w", page.ID, err)
+			}
+			continue
+		}
+		page.ProjectID = store.defaultProjectID()
+		if _, err := store.Save(page); err != nil {
+			_ = store.database.Close()
+			return nil, fmt.Errorf("assign legacy page %q to default project: %w", page.ID, err)
+		}
+	}
 	return store, nil
 }
 
@@ -134,10 +160,22 @@ func (s *Store) Save(page Page) (Page, error) {
 		if err := require(context.Background(), v, "revision-update", revisionUpdateValidation{expected: page.Revision, stored: stored.Revision}, "revision"); err != nil {
 			return Page{}, err
 		}
+		if page.ProjectID == "" {
+			page.ProjectID = stored.ProjectID
+		}
+		if stored.ProjectID != "" && page.ProjectID != stored.ProjectID {
+			return Page{}, ErrPageProjectMismatch
+		}
 		page.Revision = stored.Revision + 1
 		page.CreatedAt = stored.CreatedAt
 		page.UpdatedAt = nextTimestamp(stored.UpdatedAt)
 	} else if errors.Is(err, os.ErrNotExist) {
+		if page.ProjectID == "" {
+			page.ProjectID = s.defaultProjectIDLocked()
+		}
+		if page.ProjectID == "" || !s.projectExistsLocked(page.ProjectID) {
+			return Page{}, ErrProjectNotFound
+		}
 		page.Revision = 1
 		page.CreatedAt = time.Now().UTC()
 		page.UpdatedAt = page.CreatedAt

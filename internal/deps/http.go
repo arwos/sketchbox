@@ -1,7 +1,11 @@
+/*
+ *  Copyright (c) 2026 Mikhail Knyazhev <markus621@yandex.com>. All rights reserved.
+ *  Use of this source code is governed by a GPL-3.0 license that can be found in the LICENSE file.
+ */
+
 package deps
 
 import (
-	"fmt"
 	"net/http"
 
 	"github.com/arwos/sketchbox/internal/app/sketch"
@@ -34,21 +38,15 @@ func NewHTTPHandler(store *documents.Store, configuration settings.Settings) (*H
 
 	mux := http.NewServeMux()
 	api.RegisterPageRoutes(mux, pageController)
-	allowedMCPOrigins := []string{
-		fmt.Sprintf("http://127.0.0.1:%d", configuration.Port),
-		fmt.Sprintf("http://localhost:%d", configuration.Port),
-	}
+	api.RegisterProjectRoutes(mux, pageController)
 	mcpControl, err := newMCPGate(configuration.MCPEnabled, func() (*mcphandler.Handler, error) {
-		return mcphandler.NewHandler(pageController, allowedMCPOrigins)
+		return mcphandler.NewHandler(pageController, configuration.AllowedOrigins)
 	}, events)
 	if err != nil {
 		events.Close()
 		return nil, err
 	}
-	websocketEndpoint, err := rpcws.NewHandler(pageController, events, mcpControl, []string{
-		fmt.Sprintf("http://127.0.0.1:%d", configuration.Port),
-		fmt.Sprintf("http://localhost:%d", configuration.Port),
-	})
+	websocketEndpoint, err := rpcws.NewHandler(pageController, events, mcpControl, configuration.AllowedOrigins)
 	if err != nil {
 		return nil, err
 	}

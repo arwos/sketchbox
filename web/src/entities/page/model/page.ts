@@ -38,6 +38,7 @@ export interface PageNodeGroup {
 export interface PageDocument {
   schemaVersion: 2;
   id: string;
+  projectId: string;
   name: string;
   createdAt: string;
   updatedAt: string;
@@ -47,8 +48,14 @@ export interface PageDocument {
 
 export interface PageSummary {
   id: string;
+  projectId: string;
   name: string;
   updatedAt: string;
+}
+
+export interface ProjectSummary {
+  id: string;
+  name: string;
 }
 
 export interface PageNodeChange {

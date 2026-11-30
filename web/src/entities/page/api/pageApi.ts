@@ -1,4 +1,4 @@
-import type { PageDocument, PageSummary } from "../model/page";
+import type { PageDocument, PageSummary, ProjectSummary } from "../model/page";
 
 async function requestJSON<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, init);
@@ -17,11 +17,35 @@ export function listPages(): Promise<PageSummary[]> {
   return requestJSON<PageSummary[]>("/api/pages");
 }
 
-export function createPage(name: string): Promise<PageDocument> {
-  return requestJSON<PageDocument>("/api/pages", {
+export function listProjects(): Promise<ProjectSummary[]> {
+  return requestJSON<ProjectSummary[]>("/api/projects");
+}
+
+export function createProject(name: string): Promise<ProjectSummary> {
+  return requestJSON<ProjectSummary>("/api/projects", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ name }),
+  });
+}
+
+export function renameProject(id: string, name: string): Promise<ProjectSummary> {
+  return requestJSON<ProjectSummary>(`/api/projects/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name }),
+  });
+}
+
+export function deleteProject(id: string): Promise<{ deletedPageIds: string[] }> {
+  return requestJSON<{ deletedPageIds: string[] }>(`/api/projects/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+export function createPage(name: string, projectId: string): Promise<PageDocument> {
+  return requestJSON<PageDocument>("/api/pages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name, projectId }),
   });
 }
 

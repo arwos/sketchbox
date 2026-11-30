@@ -1,3 +1,8 @@
+/*
+ *  Copyright (c) 2026 Mikhail Knyazhev <markus621@yandex.com>. All rights reserved.
+ *  Use of this source code is governed by a GPL-3.0 license that can be found in the LICENSE file.
+ */
+
 package rpcws
 
 import (
@@ -14,10 +19,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/arwos/sketchbox/internal/app/sketch"
-	"github.com/arwos/sketchbox/internal/services/documents"
 	"github.com/coder/websocket"
 	"go.osspkg.com/validate"
+
+	"github.com/arwos/sketchbox/internal/app/sketch"
+	"github.com/arwos/sketchbox/internal/services/documents"
 )
 
 const (
