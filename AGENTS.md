@@ -9,15 +9,21 @@
 - Сохраняй существующий go.mod и согласованные зависимости. Не добавляй прямые зависимости вне разрешённого набора без отдельного согласования.
 - Поддерживай README и эту инструкцию в актуальном состоянии с проверенными командами сборки и запуска; не добавляй неподтверждённые команды.
 
-## Проверенные локальные команды
+## Текущие цели Makefile
+
+Цели ниже сверены с исходниками на 2026-11-30, но после обновления Makefile не запускались.
+
+- `make build` — устанавливает frontend-зависимости, собирает Vite assets и Go-бинарник со встроенным UI.
+- `make run` — запускает `cmd/sketchbox-devwatch`; watcher вызывает `make build` при старте и перезапускает Sketchbox после изменений исходников. По умолчанию передаёт `-config config/config.dev.unic`.
+- `make deb` — вызывает `make build` и собирает Debian-пакет только для native amd64; нужны `dpkg-deb` и `deb-builder` v1.2.0.
+- `make lint` и `make tests` — запускают `goppy lint` и `goppy test` соответственно.
+
+## Ранее проверенные локальные команды
 
 Проверено на Linux 2026-11-27 с Go 1.26.11, GNU Make 4.4.1, Node.js 26.13.0 и pnpm 12.18.0. macOS и Windows этими командами не проверялись.
 
-- `make frontend-build` — устанавливает зависимости из `web/pnpm-lock.yaml` и создаёт production assets.
-- `make backend-build` — собирает `sketchbox` (`sketchbox.exe` на Windows). Если frontend build ещё не выполнялся, бинарник содержит fallback-страницу.
 - `make build` — последовательно собирает frontend и Go-бинарник со встроенными Vite assets.
-- `make run` — собирает frontend и запускает Go-сервис в foreground; по умолчанию UI доступен на `http://127.0.0.1:8080`.
-- `make run ARGS="-config /path/to/config.unic"` — запускает сервис с явным UNIC-файлом. По умолчанию читается `os.UserConfigDir()/sketchbox/config.unic`; отсутствие файла включает порт 8080 и адрес `127.0.0.1`. Адрес можно изменить параметром `listen_host`.
+- Прямой запуск Go-бинарника без `-config` читает `os.UserConfigDir()/sketchbox/config.unic`; при отсутствии файла использует порт 8080 и адрес `127.0.0.1`. Адрес можно изменить параметром `listen_host`.
 - `GOCACHE=/tmp/sketchbox-gocache go test ./...` и `GOCACHE=/tmp/sketchbox-gocache go vet ./...` — успешно на Linux.
 
 ## Дополнительная проверка F06-T02

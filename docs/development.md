@@ -12,15 +12,15 @@
 ## Сборка и локальный запуск
 
 ```sh
-make frontend-build
-make backend-build
 make build
 make run
+make lint
+make tests
 ```
 
-- `make frontend-build` устанавливает frontend-зависимости по lockfile и создаёт production assets.
-- `make backend-build` собирает Go-бинарник `sketchbox` (на Windows — `sketchbox.exe`). Если frontend assets ещё не собраны, бинарник содержит fallback-страницу.
-- `make build` собирает frontend, затем Go-бинарник со встроенными Vite assets.
-- `make run` собирает frontend и запускает сервис в foreground.
+- `make build` устанавливает frontend-зависимости по lockfile, проверяет TypeScript, собирает Vite assets и Go-бинарник со встроенным UI.
+- `make run` запускает файловый watcher. При старте и изменениях поддерживаемых исходников он вызывает `make build` и перезапускает Sketchbox. Изменения группируются с задержкой в 5 секунд.
+- Без `ARGS` команда запуска использует `config/config.dev.unic` (порт `18080`). Для другого файла: `make run ARGS="-config ./config.unic"`.
+- `make lint` и `make tests` вызывают соответствующие цели `goppy`.
 
 Для конфигурации и параметров запуска см. [configuration.md](configuration.md).
