@@ -6,9 +6,9 @@
 
 ## Интерфейс
 
-Стартовый экран Sketchbox:
+Прототип страницы входа в проекте «Тестовые»:
 
-![Стартовый экран Sketchbox](docs/images/sketchbox-interface.png)
+![Прототип страницы входа в Sketchbox](docs/images/sketchbox-interface.png)
 
 ## Технологии
 

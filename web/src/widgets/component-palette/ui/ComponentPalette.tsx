@@ -5,6 +5,7 @@ import {
   type ComponentCategoryID,
 } from "@/entities/component-catalog";
 import { setPageDragPayload } from "@/entities/page";
+import { useLocale } from "@/app/i18n/LocaleProvider";
 
 const categoryLabels: Record<ComponentCategoryID, string> = {
   "layout-blocks": "Разметка",
@@ -19,6 +20,7 @@ const categoryLabels: Record<ComponentCategoryID, string> = {
 };
 
 export function ComponentPalette() {
+  const { t } = useLocale();
   const [query, setQuery] = useState("");
   const normalizedQuery = query.trim().toLocaleLowerCase();
 
@@ -28,7 +30,7 @@ export function ComponentPalette() {
       components: componentCatalog.filter((component) => {
         if (component.category !== category.id) return false;
         if (!normalizedQuery) return true;
-        return `${component.displayName} ${component.id} ${category.displayName} ${categoryLabels[category.id]}`
+        return `${component.displayName} ${component.id} ${category.displayName} ${categoryLabels[category.id]} ${t(categoryLabels[category.id])}`
           .toLocaleLowerCase()
           .includes(normalizedQuery);
       }),
@@ -38,26 +40,26 @@ export function ComponentPalette() {
 
   return (
     <div className="flex min-h-0 flex-col">
-      <label htmlFor="component-search" className="sr-only">Поиск компонентов</label>
+      <label htmlFor="component-search" className="sr-only">{t("Поиск компонентов")}</label>
       <input
         id="component-search"
         type="search"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
-        placeholder="Найти компонент…"
+        placeholder={t("Найти компонент…")}
         autoComplete="off"
         className="min-h-11 w-full rounded-md border border-neutral-300 bg-white px-3 text-base text-neutral-950 placeholder:text-neutral-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 md:text-sm"
       />
       <p className="mt-2 text-xs leading-5 text-neutral-600" aria-live="polite">
-        {normalizedQuery ? `Найдено: ${resultCount}` : `${componentCatalog.length} компонентов`}
+        {normalizedQuery ? t("Найдено: {count}", { count: resultCount }) : t("{count} компонентов", { count: componentCatalog.length })}
       </p>
-      <p className="text-xs leading-5 text-neutral-600">Нажмите компонент или перетащите его на холст.</p>
+      <p className="text-xs leading-5 text-neutral-600">{t("Нажмите компонент или перетащите его на холст.")}</p>
 
       <div className="mt-2 min-h-0 space-y-1">
         {categories.map((category) => (
           <details key={category.id} open={normalizedQuery.length > 0}>
             <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 rounded-sm px-2 text-sm font-medium text-neutral-900 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 [&::-webkit-details-marker]:hidden">
-              <span>{categoryLabels[category.id]}</span>
+              <span>{t(categoryLabels[category.id])}</span>
               <span className="text-xs font-normal text-neutral-600">{category.components.length}</span>
             </summary>
             <ul className="m-0 space-y-1 p-0 pb-2 pl-2 pt-1">
@@ -67,8 +69,8 @@ export function ComponentPalette() {
                     draggable
                     onDragStart={(event) => setPageDragPayload(event.dataTransfer, { kind: "component", id: component.id }, "copy")}
                     className="flex min-h-11 w-full cursor-grab items-center gap-2 rounded-md border border-neutral-200 bg-white px-2.5 py-1.5 text-left text-sm text-neutral-900 hover:border-neutral-500 hover:bg-neutral-50 active:cursor-grabbing"
-                    aria-label={`Перетащить ${component.displayName} на холст`}
-                    title="Перетащите компонент на холст"
+                    aria-label={t("Перетащить {name} на холст", { name: component.displayName })}
+                    title={t("Перетащите компонент на холст")}
                   >
                     <span className="min-w-0">
                       <span className="block truncate">{component.displayName}</span>
@@ -82,7 +84,7 @@ export function ComponentPalette() {
         ))}
         {resultCount === 0 ? (
           <p className="rounded-md border border-dashed border-neutral-300 px-3 py-4 text-sm text-neutral-600">
-            Компоненты не найдены
+            {t("Компоненты не найдены")}
           </p>
         ) : null}
       </div>

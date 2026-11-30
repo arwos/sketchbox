@@ -32,6 +32,8 @@ import {
 import type { Dimension, NodeDropTarget, NodePlacement, PageActivity, PageConnectionStatus, PageDocument, PageDragPayload, PageNode, PageRealtimeSession, PageSummary, ProjectSummary } from "@/entities/page";
 import { ComponentPalette } from "@/widgets/component-palette";
 import { PageInspector } from "@/widgets/page-inspector";
+import { useLocale } from "@/app/i18n/LocaleProvider";
+import type { Translate } from "@/app/i18n/LocaleProvider";
 
 interface PageRoute {
   pageID: string | null;
@@ -165,22 +167,22 @@ function dragLeftTarget(event: DragEvent<HTMLElement>): boolean {
   return !(relatedTarget instanceof Node && event.currentTarget.contains(relatedTarget));
 }
 
-function activityActor(source: PageActivity["source"]): string {
-  if (source === "mcp") return "AI через MCP";
+function activityActor(source: PageActivity["source"], t: Translate): string {
+  if (source === "mcp") return t("AI через MCP");
   if (source === "system") return "Sketchbox";
-  return "Вы";
+  return t("Вы");
 }
 
-function activityAction(activity: PageActivity): string {
-  if (activity.action === "create") return "создал страницу";
-  if (activity.action === "undo") return "отменил последнее изменение";
-  if (activity.changes.length === 0) return "сохранил страницу";
-  return `изменил ${activity.changes.length} элементов`;
+function activityAction(activity: PageActivity, t: Translate): string {
+  if (activity.action === "create") return t("создал страницу");
+  if (activity.action === "undo") return t("отменил последнее изменение");
+  if (activity.changes.length === 0) return t("сохранил страницу");
+  return t("изменил {count} элементов", { count: activity.changes.length });
 }
 
-function nodeChangeLabel(kind: PageActivity["changes"][number]["kind"]): string {
+function nodeChangeLabel(kind: PageActivity["changes"][number]["kind"], t: Translate): string {
   const labels = { add: "Добавлен", update: "Изменён", move: "Перемещён", delete: "Удалён" };
-  return labels[kind];
+  return t(labels[kind]);
 }
 
 function LayerBranch({
@@ -200,13 +202,14 @@ function LayerBranch({
   onDeleteNode: (id: string) => void;
   editingEnabled: boolean;
 }) {
+  const { t } = useLocale();
   const definition = getComponentDefinition(node.type);
   const parentDefinition = parentNode ? getComponentDefinition(parentNode.type) : undefined;
   const parentGroup = parentDefinition?.groups.find((group) => group.id === node.groupType);
   const parentSlot = node.groupType
     ? parentGroup?.slots.find((slot) => slot.id === node.slot)
     : parentDefinition?.slots.find((slot) => slot.id === node.slot);
-  const placementLabel = [parentGroup?.label, parentSlot?.label].filter(Boolean).join(" · ");
+  const placementLabel = [parentGroup?.label, parentSlot?.label].filter(Boolean).map((label) => t(label!)).join(" · ");
   const selected = selectedNodeID === node.id;
   const displayName = definition?.displayName ?? node.type;
   const contentLabel = [node.props?.text, node.props?.label, node.props?.title, node.props?.placeholder, node.props?.name]
@@ -230,12 +233,12 @@ function LayerBranch({
           <span className={`block truncate text-xs leading-4 ${selected ? "font-semibold" : "font-medium"}`}>{rowTitle}</span>
           {rowSubtitle ? <span className="block truncate text-[10px] leading-3 text-neutral-500">{rowSubtitle}</span> : null}
         </span>
-        {node.children.length > 0 ? <span className="grid size-5 shrink-0 place-items-center rounded-full bg-neutral-100 text-[9px] tabular-nums text-neutral-600" aria-label={`${node.children.length} дочерних элементов`}>{node.children.length}</span> : null}
+        {node.children.length > 0 ? <span className="grid size-5 shrink-0 place-items-center rounded-full bg-neutral-100 text-[9px] tabular-nums text-neutral-600" aria-label={t("{count} дочерних элементов", { count: node.children.length })}>{node.children.length}</span> : null}
         </button>
         <button
           type="button"
-          aria-label={`Удалить ${rowTitle} и вложенные элементы`}
-          title={editingEnabled ? "Удалить слой и его вложения" : "Включите редактирование, чтобы удалить слой"}
+          aria-label={t("Удалить {name} и вложенные элементы", { name: rowTitle })}
+          title={editingEnabled ? t("Удалить слой и его вложения") : t("Включите редактирование, чтобы удалить слой")}
           disabled={!editingEnabled}
           onClick={() => onDeleteNode(node.id)}
           className="mr-1 grid size-7 shrink-0 place-items-center rounded-md text-neutral-500 hover:bg-neutral-200 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-35"
@@ -270,8 +273,9 @@ function LayerTree({ nodes, selectedNodeID, onSelect, onDeleteNode, editingEnabl
   onDeleteNode: (id: string) => void;
   editingEnabled: boolean;
 }) {
+  const { t } = useLocale();
   if (nodes.length === 0) {
-    return <p className="px-2 py-2 text-sm text-neutral-600">На странице пока нет элементов</p>;
+    return <p className="px-2 py-2 text-sm text-neutral-600">{t("На странице пока нет элементов")}</p>;
   }
   return (
     <ul className="m-0 list-none space-y-1 p-0">
@@ -345,6 +349,7 @@ function CanvasSlot({
   onDropPayload: (payload: PageDragPayload, target: NodeDropTarget) => void;
   onAddGroup: (nodeID: string, groupType: string) => void;
 }) {
+  const { t } = useLocale();
   const [isDropTarget, setIsDropTarget] = useState(false);
   const children = parent.children.filter((child) =>
     child.slot === slot.id && child.groupType === groupType && child.groupId === groupID,
@@ -396,7 +401,7 @@ function CanvasSlot({
       ))}
       {empty ? (
         <div className="grid min-h-12 place-items-center px-2 py-2 text-center text-xs text-neutral-600">
-          <span>{slot.label} · перетащите элемент сюда</span>
+          <span>{t("{slot} · перетащите элемент сюда", { slot: t(slot.label) })}</span>
         </div>
       ) : null}
     </div>
@@ -420,6 +425,7 @@ function CanvasNode({
   onDropPayload: (payload: PageDragPayload, target: NodeDropTarget) => void;
   onAddGroup: (nodeID: string, groupType: string) => void;
 }) {
+  const { t } = useLocale();
   const [dropPlacement, setDropPlacement] = useState<DropPlacement | null>(null);
   const definition = getComponentDefinition(node.type);
   const selected = selectedNodeID === node.id;
@@ -444,7 +450,7 @@ function CanvasNode({
     <article
       draggable
       tabIndex={0}
-      aria-label={`${definition?.displayName ?? node.type}${selected ? ", выбран" : ""}`}
+      aria-label={t("{name}{selected}", { name: definition?.displayName ?? node.type, selected: selected ? `, ${t("выбран")}` : "" })}
       style={nodeStyle}
       onClick={(event) => {
         event.stopPropagation();
@@ -499,7 +505,7 @@ function CanvasNode({
                   </div>
                 )) : (
                   editingEnabled ? <button type="button" onClick={() => onAddGroup(node.id, group.id)} className="grid min-h-12 min-w-0 flex-1 place-items-center rounded-sm border border-dashed border-neutral-400 bg-neutral-50 px-2 py-2 text-center text-xs text-neutral-600 hover:border-neutral-700 hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
-                    Добавить: {group.label}
+                    {t("Добавить: {group}", { group: t(group.label) })}
                   </button> : null
                 )}
               </div>
@@ -514,7 +520,9 @@ function CanvasNode({
 }
 
 export function HomePage() {
+  const { language, setLanguage, t } = useLocale();
   const [route, setRoute] = useState(readPageRoute);
+  const [isLanguagePopupOpen, setIsLanguagePopupOpen] = useState(false);
   const [isLayerPopoverOpen, setIsLayerPopoverOpen] = useState(false);
   const [layerPopoverPosition, setLayerPopoverPosition] = useState({ top: 0, left: 0 });
   const [isProjectPickerOpen, setIsProjectPickerOpen] = useState(false);
@@ -556,8 +564,30 @@ export function HomePage() {
   const layerPopoverRef = useRef<HTMLDivElement>(null);
   const projectPickerButtonRef = useRef<HTMLButtonElement>(null);
   const projectPickerRef = useRef<HTMLDivElement>(null);
+  const languagePopupRef = useRef<HTMLDivElement>(null);
+  const languageButtonRef = useRef<HTMLButtonElement>(null);
   const canvasSizeBasisRef = useRef("");
   editingEnabledRef.current = editingEnabled;
+
+  useEffect(() => {
+    if (!isLanguagePopupOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target;
+      if (target instanceof Node && languagePopupRef.current?.contains(target)) return;
+      setIsLanguagePopupOpen(false);
+    }
+    function handleKeyDown(event: globalThis.KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setIsLanguagePopupOpen(false);
+      languageButtonRef.current?.focus();
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isLanguagePopupOpen]);
 
   useLayoutEffect(() => {
     if (!isLayerPopoverOpen) return;
@@ -696,7 +726,7 @@ export function HomePage() {
         }
       })
       .catch((cause: unknown) => {
-        if (active) setPageListError(cause instanceof Error ? cause.message : "Не удалось загрузить список страниц");
+        if (active) setPageListError(t(cause instanceof Error ? cause.message : "Не удалось загрузить список страниц"));
       });
     return () => {
       active = false;
@@ -710,7 +740,7 @@ export function HomePage() {
         if (active) setProjects(result);
       })
       .catch((cause: unknown) => {
-        if (active) setPageListError(cause instanceof Error ? cause.message : "Не удалось загрузить список проектов");
+        if (active) setPageListError(t(cause instanceof Error ? cause.message : "Не удалось загрузить список проектов"));
       });
     return () => {
       active = false;
@@ -729,7 +759,7 @@ export function HomePage() {
 
     if (!route.valid) {
       setIsPageLoading(false);
-      setError("Такой раздел Sketchbox не найден.");
+      setError(t("Такой раздел Sketchbox не найден."));
       return () => {
         active = false;
       };
@@ -782,8 +812,8 @@ export function HomePage() {
         setSelectedNodeID(nextSelection);
         if (current?.id === updatedPage.id && source !== "snapshot") {
           setAnnouncement(source === "mcp"
-            ? "Страница обновлена через MCP"
-            : "Загружена новая версия страницы");
+            ? t("Страница обновлена через MCP")
+            : t("Загружена новая версия страницы"));
         }
       },
       onMCPStatus: (enabled) => {
@@ -801,7 +831,7 @@ export function HomePage() {
       .catch((cause: unknown) => {
         if (active) {
           setIsPageLoading(false);
-          setError(cause instanceof Error ? cause.message : "Не удалось открыть страницу");
+          setError(t(cause instanceof Error ? cause.message : "Не удалось открыть страницу"));
         }
       });
     return () => {
@@ -829,12 +859,12 @@ export function HomePage() {
       setPage(result.page);
       setPageActivity(result.activity);
       setUndoAvailable(result.undoAvailable);
-      setAnnouncement("Последнее изменение отменено");
+      setAnnouncement(t("Последнее изменение отменено"));
     } catch (cause) {
       if (cause instanceof PageRPCError && cause.code === -32009) {
-        setError("Страница уже изменилась в другом соединении. Загружена актуальная версия; Undo не выполнен.");
+        setError(t("Страница уже изменилась в другом соединении. Загружена актуальная версия; Undo не выполнен."));
       } else {
-        setError(cause instanceof Error ? cause.message : "Не удалось отменить последнее изменение");
+        setError(t(cause instanceof Error ? cause.message : "Не удалось отменить последнее изменение"));
       }
     } finally {
       setIsUndoing(false);
@@ -849,9 +879,9 @@ export function HomePage() {
     setError("");
     try {
       await session.setMCPEnabled(nextEnabled);
-      setAnnouncement(`MCP ${nextEnabled ? "включён" : "отключён"} до следующего запуска Sketchbox`);
+      setAnnouncement(t("MCP {state} до следующего запуска Sketchbox", { state: t(nextEnabled ? "включён" : "отключён") }));
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Не удалось изменить состояние MCP");
+      setError(t(cause instanceof Error ? cause.message : "Не удалось изменить состояние MCP"));
     } finally {
       setIsChangingMCP(false);
     }
@@ -872,7 +902,7 @@ export function HomePage() {
         ?? nextPages.find((summary) => summary.projectId === nextProjectID)?.id
         ?? "");
     }).catch((cause: unknown) => {
-      setPageListError(cause instanceof Error ? cause.message : "Не удалось обновить проекты и страницы");
+      setPageListError(t(cause instanceof Error ? cause.message : "Не удалось обновить проекты и страницы"));
     });
   }
 
@@ -923,9 +953,9 @@ export function HomePage() {
           setProjectDraftID(project.id);
           setPageDraftID("");
         }
-        setAnnouncement(nameDialog.action === "create" ? `Проект «${project.name}» создан` : `Проект переименован: ${project.name}`);
+        setAnnouncement(nameDialog.action === "create" ? t("Проект «{name}» создан", { name: project.name }) : t("Проект переименован: {name}", { name: project.name }));
       } else if (nameDialog.action === "create") {
-        if (!projectDraftID) throw new Error("Сначала создайте или выберите проект.");
+        if (!projectDraftID) throw new Error(t("Сначала создайте или выберите проект."));
         const createdPage = await createPage(name, projectDraftID);
         setPages((current) => [...current, {
           id: createdPage.id,
@@ -934,7 +964,7 @@ export function HomePage() {
           updatedAt: createdPage.updatedAt,
         }].sort((left, right) => left.name.localeCompare(right.name)));
         setPageDraftID(createdPage.id);
-        setAnnouncement(`Страница «${createdPage.name}» создана`);
+        setAnnouncement(t("Страница «{name}» создана", { name: createdPage.name }));
       } else {
         const targetID = nameDialog.targetID ?? "";
         await saveQueue.current;
@@ -947,12 +977,12 @@ export function HomePage() {
           pageRef.current = savedPage;
           setPage(savedPage);
         }
-        setAnnouncement(`Страница переименована: ${savedPage.name}`);
+        setAnnouncement(t("Страница переименована: {name}", { name: savedPage.name }));
       }
       setNameDialog(null);
       setIsProjectPickerOpen(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Не удалось сохранить название");
+      setError(t(cause instanceof Error ? cause.message : "Не удалось сохранить название"));
     } finally {
       setIsNameDialogBusy(false);
     }
@@ -985,7 +1015,7 @@ export function HomePage() {
           }
         }
         if (pageDraftID === deleteTarget.id) setPageDraftID(remainingPages.find((item) => item.projectId === deletedPage?.projectId)?.id ?? "");
-        setAnnouncement(`Страница «${deleteTarget.name}» удалена`);
+        setAnnouncement(t("Страница «{name}» удалена", { name: deleteTarget.name }));
       } else {
         await saveQueue.current;
         const result = await deleteProject(deleteTarget.id);
@@ -1010,12 +1040,12 @@ export function HomePage() {
         const nextProjectID = remainingProjects[0]?.id ?? "";
         setProjectDraftID(nextProjectID);
         setPageDraftID(remainingPages.find((item) => item.projectId === nextProjectID)?.id ?? "");
-        setAnnouncement(`Проект «${deleteTarget.name}» и ${removedPageIDs.size} страниц удалены`);
+        setAnnouncement(t("Проект «{name}» и {count} страниц удалены", { name: deleteTarget.name, count: removedPageIDs.size }));
       }
       setDeleteTarget(null);
       setIsProjectPickerOpen(true);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Не удалось удалить проект или страницу");
+      setError(t(cause instanceof Error ? cause.message : "Не удалось удалить проект или страницу"));
     } finally {
       setIsDeletingSelection(false);
     }
@@ -1043,7 +1073,7 @@ export function HomePage() {
       setError("");
       try {
         const session = pageRealtimeRef.current;
-        if (!session) throw new Error("Канал страницы отключён. Дождитесь переподключения и повторите действие.");
+        if (!session) throw new Error(t("Канал страницы отключён. Дождитесь переподключения и повторите действие."));
         const { page: savedPage } = await session.save(nextPage);
         if (pageRef.current?.id === targetPageID && pageRef.current.revision <= savedPage.revision) {
           pageRef.current = savedPage;
@@ -1065,9 +1095,9 @@ export function HomePage() {
           );
         }
         if (cause instanceof PageRPCError && cause.code === -32009) {
-          setError("Страница уже изменилась в другом соединении. Загружена актуальная версия; ваше последнее действие не применено.");
+          setError(t("Страница уже изменилась в другом соединении. Загружена актуальная версия; ваше последнее действие не применено."));
         } else {
-          setError(cause instanceof Error ? cause.message : "Не удалось сохранить страницу");
+          setError(t(cause instanceof Error ? cause.message : "Не удалось сохранить страницу"));
         }
       } finally {
         setIsSaving(false);
@@ -1107,16 +1137,16 @@ export function HomePage() {
         return nodes ? {
           nodes,
           selectedNodeID: nodeID,
-          announcement: `${definition.displayName} добавлен и сохранён`,
+          announcement: t("{name} добавлен и сохранён", { name: definition.displayName }),
         } : null;
-      }, "Компонент не добавлен: это место не принимает вложенные элементы.");
+      }, t("Компонент не добавлен: это место не принимает вложенные элементы."));
       return;
     }
 
     enqueuePageMutation((current) => {
       const nodes = movePageNode(current.nodes, payload.id, target, acceptsPlacement);
-      return nodes ? { nodes, selectedNodeID: payload.id, announcement: "Элемент перемещён и сохранён" } : null;
-    }, "Перенос не выполнен: выберите другое место.");
+      return nodes ? { nodes, selectedNodeID: payload.id, announcement: t("Элемент перемещён и сохранён") } : null;
+    }, t("Перенос не выполнен: выберите другое место."));
   }
 
   function deleteNode(nodeID: string) {
@@ -1129,8 +1159,8 @@ export function HomePage() {
         ?? location.siblings[location.index - 1]?.id
         ?? nodes[0]?.id
         ?? "";
-      return { nodes, selectedNodeID: selectedAfter, announcement: "Элемент и его вложения удалены" };
-    }, "Элемент уже удалён.");
+      return { nodes, selectedNodeID: selectedAfter, announcement: t("Элемент и его вложения удалены") };
+    }, t("Элемент уже удалён."));
   }
 
   useEffect(() => {
@@ -1153,8 +1183,8 @@ export function HomePage() {
         ...node,
         layout: { ...node.layout, ...layoutUpdate },
       }));
-      return nodes ? { nodes, announcement: "Настройки layout сохранены" } : null;
-    }, "Слой уже удалён.");
+      return nodes ? { nodes, announcement: t("Настройки layout сохранены") } : null;
+    }, t("Слой уже удалён."));
   }
 
   function updateNodeProperty(nodeID: string, property: string, value: string | number | boolean) {
@@ -1165,8 +1195,8 @@ export function HomePage() {
         ...node,
         props: { ...node.props, [property]: value },
       }));
-      return nodes ? { nodes, announcement: "Свойство элемента сохранено" } : null;
-    }, "Свойство не изменилось.");
+      return nodes ? { nodes, announcement: t("Свойство элемента сохранено") } : null;
+    }, t("Свойство не изменилось."));
   }
 
   function addNodeGroup(nodeID: string, groupType: string) {
@@ -1180,8 +1210,8 @@ export function HomePage() {
         ...node,
         groups: { ...node.groups, [groupType]: [...(node.groups?.[groupType] ?? []), { id: instanceID }] },
       }));
-      return nodes ? { nodes, announcement: `${group.label}: добавлен элемент` } : null;
-    }, "Не удалось добавить элемент группы.");
+      return nodes ? { nodes, announcement: t("{group}: добавлен элемент", { group: t(group.label) }) } : null;
+    }, t("Не удалось добавить элемент группы."));
   }
 
   function deleteNodeGroup(nodeID: string, groupType: string, groupID: string) {
@@ -1199,8 +1229,8 @@ export function HomePage() {
           children: node.children.filter((child) => child.groupType !== groupType || child.groupId !== groupID),
         };
       });
-      return nodes ? { nodes, announcement: "Элемент группы и его содержимое удалены" } : null;
-    }, "Элемент группы уже удалён.");
+      return nodes ? { nodes, announcement: t("Элемент группы и его содержимое удалены") } : null;
+    }, t("Элемент группы уже удалён."));
   }
 
   function moveNodeGroup(nodeID: string, groupType: string, groupID: string, offset: -1 | 1) {
@@ -1216,8 +1246,8 @@ export function HomePage() {
         ...node,
         groups: { ...node.groups, [groupType]: reordered },
       }));
-      return nodes ? { nodes, announcement: "Порядок элементов группы обновлён" } : null;
-    }, "Не удалось изменить порядок группы.");
+      return nodes ? { nodes, announcement: t("Порядок элементов группы обновлён") } : null;
+    }, t("Не удалось изменить порядок группы."));
   }
 
   function handleCanvasDragOver(event: DragEvent<HTMLElement>) {
@@ -1238,18 +1268,18 @@ export function HomePage() {
   const selectedNode = selectedLocation?.node ?? null;
   const canvasPreset = canvasPresets.find((preset) => preset.id === canvasPresetID) ?? canvasPresets[0];
   const selectedProject = projects.find((project) => project.id === page?.projectId);
-  const projectButtonLabel = page ? `${selectedProject?.name ?? "Проект"} / ${page.name}` : "Выбрать проект";
+  const projectButtonLabel = page ? `${selectedProject?.name ?? t("Проект")} / ${page.name}` : t("Выбрать проект");
   const projectDraftPages = pages.filter((summary) => summary.projectId === projectDraftID);
   const canvasPresetControls = (
     <>
-      <div role="group" aria-label="Размер холста" className="inline-flex rounded-md border border-neutral-300 bg-white p-1">
+      <div role="group" aria-label={t("Размер холста")} className="inline-flex rounded-md border border-neutral-300 bg-white p-1">
         {canvasPresets.map((preset) => {
           const active = preset.id === canvasPresetID;
           return (
             <button
               key={preset.id}
               type="button"
-              aria-label={`${preset.label}: ${preset.width} на ${preset.height} пикселей`}
+              aria-label={t("{label}: {width} на {height} пикселей", { label: preset.label, width: preset.width, height: preset.height })}
               aria-pressed={active}
               onClick={() => setCanvasPresetID(preset.id)}
               className={`min-h-11 min-w-16 cursor-pointer rounded-sm px-2 py-1 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${active ? "bg-neutral-950 font-medium text-white" : "text-neutral-700 hover:bg-neutral-100 hover:text-neutral-950"}`}
@@ -1271,7 +1301,7 @@ export function HomePage() {
           className="inline-flex min-h-11 items-center gap-2 rounded-md border border-neutral-300 bg-white px-3 text-sm font-medium text-neutral-800 hover:border-neutral-500 hover:bg-neutral-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
         >
           <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M2.5 3.5h3l1.2 1.5h6.8v7.5h-11zM2.5 6h11" /></svg>
-          Слои
+          {t("Слои")}
         </button>
       ) : null}
     </>
@@ -1283,7 +1313,7 @@ export function HomePage() {
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex size-7 shrink-0 items-center justify-center border border-neutral-900 text-xs font-bold">S</span>
           <span className="shrink-0 text-sm font-semibold tracking-tight">Sketchbox</span>
-          <span className="hidden border-l border-neutral-300 pl-3 text-sm text-neutral-600 lg:inline">Редактор прототипов</span>
+          <span className="hidden border-l border-neutral-300 pl-3 text-sm text-neutral-600 lg:inline">{t("Редактор прототипов")}</span>
         </div>
         <button
           ref={projectPickerButtonRef}
@@ -1325,8 +1355,8 @@ export function HomePage() {
             </button>
             </div>
             <div className="flex min-h-7 items-center justify-between gap-2">
-            <span className="font-medium">Редактирование</span>
-            <button type="button" role="switch" aria-label="Редактирование" aria-checked={editingEnabled} onClick={() => { setEditingEnabled((enabled) => !enabled); selectNode(""); }} className="inline-flex min-h-8 items-center rounded-md px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2">
+            <span className="font-medium">{t("Редактирование")}</span>
+            <button type="button" role="switch" aria-label={t("Редактирование")} aria-checked={editingEnabled} onClick={() => { setEditingEnabled((enabled) => !enabled); selectNode(""); }} className="inline-flex min-h-8 items-center rounded-md px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2">
               <span aria-hidden="true" className={`relative h-6 w-11 rounded-full border border-neutral-500 transition-colors ${editingEnabled ? "bg-neutral-950" : "bg-neutral-200"}`}>
                 <span className={`absolute left-0.5 top-1/2 size-5 -translate-y-1/2 rounded-full border border-neutral-500 bg-white transition-transform ${editingEnabled ? "translate-x-[18px]" : "translate-x-0"}`} />
               </span>
@@ -1341,38 +1371,38 @@ export function HomePage() {
               type="button"
               onClick={handleUndo}
               disabled={!undoAvailable || isUndoing || connectionStatus !== "connected"}
-              aria-label={isUndoing ? "Отменяем последнее изменение" : "Отменить последнее изменение"}
-              title={isUndoing ? "Отменяем последнее изменение" : "Отменить последнее изменение"}
+              aria-label={t(isUndoing ? "Отменяем последнее изменение" : "Отменить последнее изменение")}
+              title={t(isUndoing ? "Отменяем последнее изменение" : "Отменить последнее изменение")}
               className="inline-flex size-11 shrink-0 items-center justify-center rounded-md border border-neutral-900 bg-neutral-950 text-white hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:border-neutral-300 disabled:bg-neutral-100 disabled:text-neutral-500"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="size-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M9 14 4 9l5-5M4 9h9a6 6 0 0 1 0 12h-2" /></svg>
             </button>
             <details className="relative">
               <summary className="flex min-h-11 cursor-pointer list-none items-center rounded-md border border-neutral-300 px-3 text-xs font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
-                Журнал ({pageActivity.length})
+                {t("Журнал ({count})", { count: pageActivity.length })}
               </summary>
               <div className="absolute right-0 z-20 mt-2 max-h-80 w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-md border border-neutral-300 bg-white p-3 shadow-lg">
                 {pageActivity.length === 0 ? (
-                  <p className="text-xs leading-5 text-neutral-600">Изменений пока нет.</p>
+                  <p className="text-xs leading-5 text-neutral-600">{t("Изменений пока нет.")}</p>
                 ) : (
                   <ol className="space-y-3">
                     {pageActivity.map((item) => (
                       <li key={`${item.revision}:${item.action}:${item.source}`} className="border-b border-neutral-200 pb-3 last:border-0 last:pb-0">
                         <div className="flex items-baseline justify-between gap-2 text-xs">
-                          <span className="font-medium text-neutral-900">{activityActor(item.source)} · {activityAction(item)}</span>
+                          <span className="font-medium text-neutral-900">{activityActor(item.source, t)} · {activityAction(item, t)}</span>
                           <time className="shrink-0 text-[10px] text-neutral-500" dateTime={item.occurredAt}>{new Date(item.occurredAt).toLocaleTimeString()}</time>
                         </div>
                         {item.changes.length > 0 ? (
                           <ul className="mt-1 space-y-1 text-xs leading-4 text-neutral-600">
                             {item.changes.slice(0, 5).map((change) => (
                               <li key={`${change.kind}:${change.nodeId}`}>
-                                {nodeChangeLabel(change.kind)} {getComponentDefinition(change.componentType)?.displayName ?? change.componentType} · {change.nodeId.slice(0, 8)}
+                                {nodeChangeLabel(change.kind, t)} {getComponentDefinition(change.componentType)?.displayName ?? change.componentType} · {change.nodeId.slice(0, 8)}
                               </li>
                             ))}
-                            {item.changesTruncated ? <li>Остальные изменения скрыты</li> : null}
+                            {item.changesTruncated ? <li>{t("Остальные изменения скрыты")}</li> : null}
                           </ul>
                         ) : null}
-                        <p className="mt-1 text-[10px] text-neutral-500">Ревизия {item.revision}</p>
+                        <p className="mt-1 text-[10px] text-neutral-500">{t("Ревизия {revision}", { revision: item.revision })}</p>
                       </li>
                     ))}
                   </ol>
@@ -1381,15 +1411,50 @@ export function HomePage() {
             </details>
           </div>
           <span role="status" aria-live="polite" className="flex h-8 w-44 max-w-full shrink-0 items-center justify-end whitespace-normal text-right text-xs leading-4 text-neutral-600">
-            {isSaving ? "Сохранение…" : connectionStatus === "connected" ? "Синхронизация активна" : connectionStatus === "connecting" ? "Подключение…" : "Связь потеряна · переподключение"}
+            {isSaving ? t("Сохранение…") : connectionStatus === "connected" ? t("Синхронизация активна") : connectionStatus === "connecting" ? t("Подключение…") : t("Связь потеряна · переподключение")}
           </span>
         </>
       ) : null}
         {!page ? (
           <span role="status" aria-live="polite" className="flex h-8 w-44 shrink-0 items-center justify-end whitespace-normal text-right text-xs leading-4 text-neutral-600">
-            Локальное рабочее пространство
+            {t("Локальное рабочее пространство")}
           </span>
         ) : null}
+        <div ref={languagePopupRef} className="relative ml-auto shrink-0">
+          <button
+            ref={languageButtonRef}
+            type="button"
+            aria-label={t("Язык интерфейса")}
+            aria-expanded={isLanguagePopupOpen}
+            aria-controls="language-menu"
+            title={t("Язык интерфейса")}
+            onClick={() => setIsLanguagePopupOpen((open) => !open)}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-md border border-neutral-300 bg-white px-2.5 text-xs font-medium text-neutral-800 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900"
+          >
+            <span>{language.toLocaleUpperCase()}</span>
+            <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><path d="m4 6 4 4 4-4" /></svg>
+          </button>
+          {isLanguagePopupOpen ? (
+            <div id="language-menu" role="group" aria-label={t("Язык интерфейса")} className="absolute right-0 top-full z-50 mt-1 min-w-36 rounded-md border border-neutral-300 bg-white p-1 shadow-lg">
+              {(["ru", "en"] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={language === option}
+                  onClick={() => {
+                    setLanguage(option);
+                    setIsLanguagePopupOpen(false);
+                    languageButtonRef.current?.focus();
+                  }}
+                  className={`flex min-h-10 w-full items-center justify-between rounded px-2 text-left text-sm hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 ${language === option ? "font-medium text-neutral-950" : "text-neutral-700"}`}
+                >
+                  <span>{option === "ru" ? "Русский" : "English"}</span>
+                  {language === option ? <span aria-hidden="true">✓</span> : null}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
       </header>
 
       {isProjectPickerOpen ? createPortal(
@@ -1403,54 +1468,54 @@ export function HomePage() {
         >
           <div className="mb-4 flex items-center justify-between gap-3">
             <div>
-              <h2 id="project-picker-title" className="text-sm font-semibold text-neutral-950">Проект и страница</h2>
-              <p className="mt-0.5 text-xs text-neutral-500">Создавайте и упорядочивайте прототипы.</p>
+              <h2 id="project-picker-title" className="text-sm font-semibold text-neutral-950">{t("Проект и страница")}</h2>
+              <p className="mt-0.5 text-xs text-neutral-500">{t("Создавайте и упорядочивайте прототипы.")}</p>
             </div>
-            <button type="button" onClick={() => setIsProjectPickerOpen(false)} aria-label="Закрыть выбор проекта" className="grid size-11 shrink-0 place-items-center rounded-md text-neutral-600 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+            <button type="button" onClick={() => setIsProjectPickerOpen(false)} aria-label={t("Закрыть выбор проекта")} className="grid size-11 shrink-0 place-items-center rounded-md text-neutral-600 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
               <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="m4 4 8 8m0-8-8 8" /></svg>
             </button>
           </div>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <label htmlFor="project-picker-project" className="text-xs font-medium text-neutral-700">Проект</label>
+              <label htmlFor="project-picker-project" className="text-xs font-medium text-neutral-700">{t("Проект")}</label>
               <div className="flex min-w-0 items-center gap-1.5">
                 <select id="project-picker-project" value={projectDraftID} onChange={(event) => changeDraftProject(event.target.value)} className="min-h-11 min-w-0 flex-1 rounded-md border border-neutral-300 bg-white px-2 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
-                  <option value="">Выберите проект</option>
+                  <option value="">{t("Выберите проект")}</option>
                   {projects.map((project) => <option key={project.id} value={project.id}>{project.name}</option>)}
                 </select>
-                <button type="button" onClick={() => beginNameDialog("project", "create")} aria-label="Создать проект" title="Создать проект" className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+                <button type="button" onClick={() => beginNameDialog("project", "create")} aria-label={t("Создать проект")} title={t("Создать проект")} className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
                   <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
                 </button>
-                <button type="button" onClick={() => beginNameDialog("project", "rename")} disabled={!projectDraftID} aria-label="Переименовать проект" title="Переименовать проект" className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-40">
+                <button type="button" onClick={() => beginNameDialog("project", "rename")} disabled={!projectDraftID} aria-label={t("Переименовать проект")} title={t("Переименовать проект")} className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-40">
                   <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="m10.5 2.5 3 3M2.5 13.5l3-.6 8-8a1.6 1.6 0 0 0-2.3-2.3l-8 8z" /></svg>
                 </button>
-                <button type="button" onClick={() => requestDelete("project")} disabled={!projectDraftID} aria-label="Удалить проект" title="Удалить проект" className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 text-neutral-700 hover:border-red-700 hover:bg-red-50 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-40">
+                <button type="button" onClick={() => requestDelete("project")} disabled={!projectDraftID} aria-label={t("Удалить проект")} title={t("Удалить проект")} className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 text-neutral-700 hover:border-red-700 hover:bg-red-50 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-40">
                   <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M3 4.5h10M6 4.5V3h4v1.5m-5.5 0 .6 8h5.8l.6-8" /></svg>
                 </button>
               </div>
             </div>
             <div className="space-y-1.5">
-              <label htmlFor="project-picker-page" className="text-xs font-medium text-neutral-700">Страница</label>
+              <label htmlFor="project-picker-page" className="text-xs font-medium text-neutral-700">{t("Страница")}</label>
               <div className="flex min-w-0 items-center gap-1.5">
                 <select id="project-picker-page" value={pageDraftID} onChange={(event) => setPageDraftID(event.target.value)} disabled={!projectDraftID} className="min-h-11 min-w-0 flex-1 rounded-md border border-neutral-300 bg-white px-2 text-sm text-neutral-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:bg-neutral-100">
-                  <option value="">{projectDraftID ? "Выберите страницу" : "Сначала выберите проект"}</option>
+                  <option value="">{projectDraftID ? t("Выберите страницу") : t("Сначала выберите проект")}</option>
                   {projectDraftPages.map((summary) => <option key={summary.id} value={summary.id}>{summary.name}</option>)}
                 </select>
-                <button type="button" onClick={() => beginNameDialog("page", "create")} disabled={!projectDraftID} aria-label="Создать страницу" title="Создать страницу" className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-40">
+                <button type="button" onClick={() => beginNameDialog("page", "create")} disabled={!projectDraftID} aria-label={t("Создать страницу")} title={t("Создать страницу")} className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-40">
                   <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="M8 3v10M3 8h10" /></svg>
                 </button>
-                <button type="button" onClick={() => beginNameDialog("page", "rename")} disabled={!pageDraftID} aria-label="Переименовать страницу" title="Переименовать страницу" className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-40">
+                <button type="button" onClick={() => beginNameDialog("page", "rename")} disabled={!pageDraftID} aria-label={t("Переименовать страницу")} title={t("Переименовать страницу")} className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-40">
                   <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="m10.5 2.5 3 3M2.5 13.5l3-.6 8-8a1.6 1.6 0 0 0-2.3-2.3l-8 8z" /></svg>
                 </button>
-                <button type="button" onClick={() => requestDelete("page")} disabled={!pageDraftID} aria-label="Удалить страницу" title="Удалить страницу" className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 text-neutral-700 hover:border-red-700 hover:bg-red-50 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-40">
+                <button type="button" onClick={() => requestDelete("page")} disabled={!pageDraftID} aria-label={t("Удалить страницу")} title={t("Удалить страницу")} className="grid size-11 shrink-0 place-items-center rounded-md border border-neutral-300 text-neutral-700 hover:border-red-700 hover:bg-red-50 hover:text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:cursor-not-allowed disabled:opacity-40">
                   <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round"><path d="M3 4.5h10M6 4.5V3h4v1.5m-5.5 0 .6 8h5.8l.6-8" /></svg>
                 </button>
               </div>
-              {projectDraftID && projectDraftPages.length === 0 ? <p className="text-xs text-neutral-500">В проекте пока нет страниц. Создайте первую.</p> : null}
+              {projectDraftID && projectDraftPages.length === 0 ? <p className="text-xs text-neutral-500">{t("В проекте пока нет страниц. Создайте первую.")}</p> : null}
             </div>
           </div>
           <div className="mt-5 flex justify-end border-t border-neutral-200 pt-3">
-            <button type="button" onClick={() => { if (pageDraftID) navigateToPage(pageDraftID); setIsProjectPickerOpen(false); }} disabled={!pageDraftID} className="min-h-11 rounded-md bg-neutral-950 px-4 text-sm font-medium text-white hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40">Выбрать</button>
+            <button type="button" onClick={() => { if (pageDraftID) navigateToPage(pageDraftID); setIsProjectPickerOpen(false); }} disabled={!pageDraftID} className="min-h-11 rounded-md bg-neutral-950 px-4 text-sm font-medium text-white hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-40">{t("Выбрать")}</button>
           </div>
         </div>,
         document.body,
@@ -1458,13 +1523,13 @@ export function HomePage() {
 
       {error || pageListError ? (
         <div className="border-b border-neutral-300 bg-neutral-100 px-4 py-2 text-sm text-neutral-900" role="alert">
-          {error || `Список страниц: ${pageListError}`}
+          {error || t("Список страниц: {error}", { error: pageListError })}
         </div>
       ) : null}
 
       <div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[16rem_minmax(0,1fr)_18rem] md:overflow-hidden">
         <aside
-          aria-label="Каталог компонентов и слои"
+          aria-label={t("Каталог компонентов и слои")}
           className="max-h-[55vh] overflow-y-auto border-b border-neutral-300 bg-white p-4 md:sticky md:top-0 md:h-full md:max-h-none md:border-b-0 md:border-r"
         >
           {page ? (
@@ -1481,10 +1546,10 @@ export function HomePage() {
                 >
                   <div className="flex shrink-0 items-center justify-between border-b border-neutral-200 px-4 py-3">
                     <div>
-                      <h2 id="layer-tree-title" className="text-sm font-semibold text-neutral-950">Слои страницы</h2>
-                      <p className="mt-0.5 text-xs text-neutral-500">{countPageNodes(page.nodes)} элементов</p>
+                      <h2 id="layer-tree-title" className="text-sm font-semibold text-neutral-950">{t("Слои страницы")}</h2>
+                      <p className="mt-0.5 text-xs text-neutral-500">{t("{count} элементов", { count: countPageNodes(page.nodes) })}</p>
                     </div>
-                    <button type="button" onClick={() => setIsLayerPopoverOpen(false)} aria-label="Закрыть список слоёв" className="grid size-8 place-items-center rounded-md text-neutral-600 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
+                    <button type="button" onClick={() => setIsLayerPopoverOpen(false)} aria-label={t("Закрыть список слоёв")} className="grid size-8 place-items-center rounded-md text-neutral-600 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900">
                       <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" className="size-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><path d="m4 4 8 8m0-8-8 8" /></svg>
                     </button>
                   </div>
@@ -1497,26 +1562,26 @@ export function HomePage() {
                       editingEnabled={editingEnabled}
                     />
                   </div>
-                  {!editingEnabled ? <p className="shrink-0 border-t border-neutral-200 px-4 py-2 text-xs text-neutral-500">Включите редактирование, чтобы удалять элементы.</p> : null}
+                  {!editingEnabled ? <p className="shrink-0 border-t border-neutral-200 px-4 py-2 text-xs text-neutral-500">{t("Включите редактирование, чтобы удалять элементы.")}</p> : null}
                 </div>,
                 document.body,
               ) : null}
             </div>
           ) : (
             <div>
-              <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-600">Страницы</h2>
-              <p className="mt-3 text-sm leading-6 text-neutral-600">Создайте страницу или выберите существующую сверху.</p>
+              <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-600">{t("Страницы")}</h2>
+              <p className="mt-3 text-sm leading-6 text-neutral-600">{t("Создайте страницу или выберите существующую сверху.")}</p>
             </div>
           )}
         </aside>
 
         <main className="relative h-full min-h-0 min-w-0 overflow-auto bg-neutral-100">
             {isPageLoading ? (
-            <div className="grid min-h-64 w-full place-items-center text-sm text-neutral-600" role="status">Загружаем страницу…</div>
+            <div className="grid min-h-64 w-full place-items-center text-sm text-neutral-600" role="status">{t("Загружаем страницу…")}</div>
             ) : page ? (
               <div
                 role="region"
-                aria-label={`${canvasPreset.label}, холст ${canvasPreset.width} на ${canvasPreset.height} пикселей`}
+                aria-label={t("{label}, холст {width} на {height} пикселей", { label: canvasPreset.label, width: canvasPreset.width, height: canvasPreset.height })}
                 onDragOver={handleCanvasDragOver}
                 onDragLeave={(event) => {
                   if (dragLeftTarget(event)) setRootDropActive(false);
@@ -1532,8 +1597,8 @@ export function HomePage() {
                     {page.nodes.length === 0 ? (
                       <div className="pointer-events-none absolute inset-0 z-0 grid place-items-center px-4 text-center">
                         <div className="max-w-md">
-                          <h2 className="text-xl font-semibold tracking-tight">Пустая страница</h2>
-                          <p className="mt-2 text-sm leading-6 text-neutral-600">Нажмите компонент в каталоге или перетащите его сюда. Изменения сохраняются в локальный JSON документа.</p>
+                          <h2 className="text-xl font-semibold tracking-tight">{t("Пустая страница")}</h2>
+                          <p className="mt-2 text-sm leading-6 text-neutral-600">{t("Нажмите компонент в каталоге или перетащите его сюда. Изменения сохраняются в локальный JSON документа.")}</p>
                         </div>
                       </div>
                     ) : null}
@@ -1548,23 +1613,23 @@ export function HomePage() {
               <div className="grid min-h-64 w-full place-items-center border border-dashed border-neutral-400 bg-white px-4 text-center">
                 <div className="max-w-md">
                   <p className="text-xs font-semibold uppercase tracking-[0.14em] text-neutral-500">Sketchbox</p>
-                  <h1 id="canvas-title" className="mt-3 text-2xl font-semibold tracking-tight">Начните прототип</h1>
-                  <p className="mt-3 text-sm leading-6 text-neutral-600">Выберите страницу в верхней панели или создайте новую. Страница открывается по постоянному адресу и загружается из локального хранилища.</p>
+                  <h1 id="canvas-title" className="mt-3 text-2xl font-semibold tracking-tight">{t("Начните прототип")}</h1>
+                  <p className="mt-3 text-sm leading-6 text-neutral-600">{t("Выберите страницу в верхней панели или создайте новую. Страница открывается по постоянному адресу и загружается из локального хранилища.")}</p>
                 </div>
               </div>
             ) : (
               <div className="grid min-h-64 w-full place-items-center border border-dashed border-neutral-400 bg-white px-4 text-center">
                 <div>
-                  <h1 id="canvas-title" className="text-xl font-semibold">Не удалось открыть страницу</h1>
-                  <p className="mt-2 text-sm text-neutral-600">Проверьте адрес или выберите страницу в верхней панели.</p>
+                  <h1 id="canvas-title" className="text-xl font-semibold">{t("Не удалось открыть страницу")}</h1>
+                  <p className="mt-2 text-sm text-neutral-600">{t("Проверьте адрес или выберите страницу в верхней панели.")}</p>
                 </div>
               </div>
             )}
           <p className="sr-only" role="status" aria-live="polite">{announcement}</p>
         </main>
 
-        <aside aria-label="Инспектор страницы" className="max-h-[55vh] overflow-y-auto border-t border-neutral-300 bg-white p-4 md:sticky md:top-0 md:h-full md:max-h-none md:border-l md:border-t-0">
-          <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-600">Инспектор</h2>
+        <aside aria-label={t("Инспектор страницы")} className="max-h-[55vh] overflow-y-auto border-t border-neutral-300 bg-white p-4 md:sticky md:top-0 md:h-full md:max-h-none md:border-l md:border-t-0">
+          <h2 className="text-xs font-semibold uppercase tracking-[0.12em] text-neutral-600">{t("Инспектор")}</h2>
           <PageInspector
             node={selectedNode}
             onUpdateLayout={updateNodeLayout}
@@ -1593,9 +1658,9 @@ export function HomePage() {
             className="w-full max-w-md rounded-lg border border-neutral-300 bg-white p-5 shadow-xl"
           >
             <h2 id="name-dialog-title" className="text-lg font-semibold">
-              {nameDialog.action === "create" ? "Создать" : "Переименовать"} {nameDialog.entity === "project" ? "проект" : "страницу"}
+              {t(nameDialog.action === "create" ? "Создать" : "Переименовать")} {t(nameDialog.entity === "project" ? "проект" : "страницу")}
             </h2>
-            <label htmlFor="managed-name" className="mt-4 block text-sm font-medium text-neutral-700">Название</label>
+            <label htmlFor="managed-name" className="mt-4 block text-sm font-medium text-neutral-700">{t("Название")}</label>
             <input
               id="managed-name"
               autoFocus
@@ -1613,14 +1678,14 @@ export function HomePage() {
                 disabled={isNameDialogBusy}
                 className="min-h-11 rounded-md border border-neutral-300 px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:opacity-50"
               >
-                Отмена
+                {t("Отмена")}
               </button>
               <button
                 type="submit"
                 disabled={isNameDialogBusy || !nameDraft.trim()}
                 className="min-h-11 rounded-md bg-neutral-950 px-3 text-sm font-medium text-white hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 focus-visible:ring-offset-2 disabled:opacity-50"
               >
-                {isNameDialogBusy ? "Сохраняем…" : nameDialog.action === "create" ? "Создать" : "Сохранить"}
+                {isNameDialogBusy ? t("Сохраняем…") : t(nameDialog.action === "create" ? "Создать" : "Сохранить")}
               </button>
             </div>
           </form>
@@ -1637,15 +1702,15 @@ export function HomePage() {
           }}
         >
           <div role="alertdialog" aria-modal="true" aria-labelledby="delete-selection-title" aria-describedby="delete-selection-description" className="w-full max-w-md rounded-lg border border-neutral-300 bg-white p-5 shadow-xl">
-            <h2 id="delete-selection-title" className="text-lg font-semibold">Удалить {deleteTarget.entity === "project" ? "проект" : "страницу"}?</h2>
+            <h2 id="delete-selection-title" className="text-lg font-semibold">{t("Удалить {entity}?", { entity: t(deleteTarget.entity === "project" ? "проект" : "страницу") })}</h2>
             <p id="delete-selection-description" className="mt-2 text-sm leading-6 text-neutral-600">
               {deleteTarget.entity === "project"
-                ? `Проект «${deleteTarget.name}» и ${pages.filter((item) => item.projectId === deleteTarget.id).length} страниц будут удалены без возможности восстановления.`
-                : `Страница «${deleteTarget.name}» будет удалена без возможности восстановления.`}
+                ? t("Проект «{name}» и {count} страниц будут удалены без возможности восстановления.", { name: deleteTarget.name, count: pages.filter((item) => item.projectId === deleteTarget.id).length })
+                : t("Страница «{name}» будет удалена без возможности восстановления.", { name: deleteTarget.name })}
             </p>
             <div className="mt-5 flex justify-end gap-2">
-              <button type="button" autoFocus onClick={() => setDeleteTarget(null)} disabled={isDeletingSelection} className="min-h-11 rounded-md border border-neutral-300 px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:opacity-50">Отмена</button>
-              <button type="button" onClick={handleDeleteSelection} disabled={isDeletingSelection} className="min-h-11 rounded-md border border-red-800 bg-red-800 px-3 text-sm font-medium text-white hover:bg-red-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-800 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60">{isDeletingSelection ? "Удаляем…" : deleteTarget.entity === "project" ? "Удалить проект и страницы" : "Удалить страницу"}</button>
+              <button type="button" autoFocus onClick={() => setDeleteTarget(null)} disabled={isDeletingSelection} className="min-h-11 rounded-md border border-neutral-300 px-3 text-sm font-medium text-neutral-700 hover:bg-neutral-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:opacity-50">{t("Отмена")}</button>
+              <button type="button" onClick={handleDeleteSelection} disabled={isDeletingSelection} className="min-h-11 rounded-md border border-red-800 bg-red-800 px-3 text-sm font-medium text-white hover:bg-red-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-800 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60">{isDeletingSelection ? t("Удаляем…") : t(deleteTarget.entity === "project" ? "Удалить проект и страницы" : "Удалить страницу")}</button>
             </div>
           </div>
         </div>
