@@ -22,7 +22,7 @@ var (
 	ErrPageProjectMismatch = errors.New("a page cannot be moved to another project through a page update")
 )
 
-func (s *Store) ListProjects(ctx context.Context) ([]Project, error) {
+func (s *Store) ListProjects(ctx context.Context) (projects []Project, result error) {
 	if s == nil {
 		return nil, errors.New("page store is nil")
 	}
@@ -38,8 +38,12 @@ func (s *Store) ListProjects(ctx context.Context) ([]Project, error) {
 	if err != nil {
 		return nil, fmt.Errorf("query SQLite projects: %w", err)
 	}
-	defer rows.Close()
-	projects := make([]Project, 0)
+	defer func() {
+		if err := rows.Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("close SQLite project rows: %w", err))
+		}
+	}()
+	projects = make([]Project, 0)
 	for rows.Next() {
 		var project Project
 		if err := rows.Scan(&project.ID, &project.Name); err != nil {

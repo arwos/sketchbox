@@ -102,7 +102,9 @@ func (handler *Handler) ServeHTTP(writer http.ResponseWriter, request *http.Requ
 	connection.SetReadLimit(maximumRPCMessageBytes)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	defer connection.Close(websocket.StatusNormalClosure, "connection closed")
+	defer func() {
+		_ = connection.Close(websocket.StatusNormalClosure, "connection closed")
+	}()
 
 	client := &rpcConnection{handler: handler, connection: connection, ctx: ctx, cancel: cancel}
 	defer client.stopSubscription()
@@ -229,140 +231,166 @@ func (client *rpcConnection) handle(message []byte) error {
 func (client *rpcConnection) dispatch(request rpcRequest) (any, *rpcError, func()) {
 	switch request.Method {
 	case pageSubscribeMethod:
-		var params struct {
-			PageID string `json:"pageId"`
-		}
-		if err := decodeParams(request.Params, &params); err != nil {
-			return nil, invalidParams(err), nil
-		}
-		if _, err := client.handler.controller.LoadPage(params.PageID); err != nil {
-			return nil, pageReadError(err), nil
-		}
-		events, unsubscribe, err := client.handler.events.Subscribe(params.PageID)
-		if err != nil {
-			return nil, invalidParams(err), nil
-		}
-		page, err := client.handler.controller.LoadPage(params.PageID)
-		if err != nil {
-			unsubscribe()
-			return nil, pageReadError(err), nil
-		}
-		history := client.handler.controller.History(params.PageID)
-		client.stopSubscription()
-		eventCtx, eventCancel := context.WithCancel(client.ctx)
-		client.events = events
-		client.unsubscribe = unsubscribe
-		client.eventCancel = eventCancel
-		return map[string]any{
-				"page":          page,
-				"activity":      history.Activity,
-				"undoAvailable": history.UndoAvailable,
-				"mcpEnabled":    client.mcpEnabled(),
-			}, nil, func() {
-				go client.forwardEvents(eventCtx, events)
-			}
+		return client.dispatchPageSubscribe(request.Params)
 	case pageUnsubscribeMethod:
-		var params struct{}
-		if err := decodeParams(request.Params, &params); err != nil {
-			return nil, invalidParams(err), nil
-		}
-		client.stopSubscription()
-		return map[string]any{"unsubscribed": true}, nil, nil
+		return client.dispatchPageUnsubscribe(request.Params)
 	case pageSaveMethod:
-		var params struct {
-			Page documents.Page `json:"page"`
-		}
-		if err := decodeParams(request.Params, &params); err != nil {
-			return nil, invalidParams(err), nil
-		}
-		page, err := client.handler.controller.SavePageFrom(params.Page.ID, params.Page, "ui")
-		if errors.Is(err, documents.ErrRevisionConflict) {
-			current, loadErr := client.handler.controller.LoadPage(params.Page.ID)
-			if loadErr != nil {
-				return nil, pageReadError(loadErr), nil
-			}
-			history := client.handler.controller.History(params.Page.ID)
-			return nil, &rpcError{
-				Code:    -32009,
-				Message: "Страница уже изменена. Загружена актуальная версия; повторите действие.",
-				Data: map[string]any{
-					"currentRevision": current.Revision,
-					"page":            current,
-					"activity":        history.Activity,
-					"undoAvailable":   history.UndoAvailable,
-				},
-			}, nil
-		}
-		indexStale := errors.Is(err, documents.ErrIndexSyncAfterSave)
-		if err != nil && !indexStale {
-			return nil, savePageError(err), nil
-		}
-		history := client.handler.controller.History(page.ID)
-		return map[string]any{"page": page, "indexStale": indexStale, "undoAvailable": history.UndoAvailable}, nil, nil
+		return client.dispatchPageSave(request.Params)
 	case pageUndoMethod:
-		var params struct {
-			PageID           string `json:"pageId"`
-			ExpectedRevision uint64 `json:"expectedRevision"`
-		}
-		if err := decodeParams(request.Params, &params); err != nil {
-			return nil, invalidParams(err), nil
-		}
-		if _, err := client.handler.controller.LoadPage(params.PageID); err != nil {
-			return nil, pageReadError(err), nil
-		}
-		page, history, err := client.handler.controller.UndoPage(params.PageID, params.ExpectedRevision)
-		if errors.Is(err, documents.ErrRevisionConflict) {
-			current, loadErr := client.handler.controller.LoadPage(params.PageID)
-			if loadErr != nil {
-				return nil, pageReadError(loadErr), nil
-			}
-			currentHistory := client.handler.controller.History(params.PageID)
-			return nil, &rpcError{
-				Code:    -32009,
-				Message: "Страница уже изменилась. Загружена актуальная версия; Undo не выполнен.",
-				Data: map[string]any{
-					"currentRevision": current.Revision,
-					"page":            current,
-					"activity":        currentHistory.Activity,
-					"undoAvailable":   currentHistory.UndoAvailable,
-				},
-			}, nil
-		}
-		if errors.Is(err, sketch.ErrUndoUnavailable) {
-			return nil, &rpcError{Code: -32010, Message: "Для этой страницы нет доступного Undo."}, nil
-		}
-		indexStale := errors.Is(err, documents.ErrIndexSyncAfterSave)
-		if err != nil && !indexStale {
-			return nil, savePageError(err), nil
-		}
-		return map[string]any{"page": page, "indexStale": indexStale, "activity": history.Activity, "undoAvailable": history.UndoAvailable}, nil, nil
+		return client.dispatchPageUndo(request.Params)
 	case "mcp/status":
-		if err := decodeParams(request.Params, &struct{}{}); err != nil {
-			return nil, invalidParams(err), nil
-		}
-		return map[string]any{"enabled": client.mcpEnabled()}, nil, nil
+		return client.dispatchMCPStatus(request.Params)
 	case "mcp/enable":
-		if err := decodeParams(request.Params, &struct{}{}); err != nil {
-			return nil, invalidParams(err), nil
-		}
-		if client.handler.mcp == nil {
-			return nil, &rpcError{Code: -32000, Message: "Управление MCP недоступно."}, nil
-		}
-		if err := client.handler.mcp.Enable(); err != nil {
-			return nil, &rpcError{Code: -32000, Message: fmt.Sprintf("Не удалось включить MCP: %v", err)}, nil
-		}
-		return map[string]any{"enabled": client.mcpEnabled()}, nil, nil
+		return client.dispatchMCPEnable(request.Params)
 	case "mcp/disable":
-		if err := decodeParams(request.Params, &struct{}{}); err != nil {
-			return nil, invalidParams(err), nil
-		}
-		if client.handler.mcp != nil {
-			client.handler.mcp.Disable()
-		}
-		return map[string]any{"enabled": client.mcpEnabled()}, nil, nil
+		return client.dispatchMCPDisable(request.Params)
 	default:
 		return nil, &rpcError{Code: -32601, Message: "Method not found"}, nil
 	}
+}
+
+func (client *rpcConnection) dispatchPageSubscribe(raw json.RawMessage) (any, *rpcError, func()) {
+	var params struct {
+		PageID string `json:"pageId"`
+	}
+	if err := decodeParams(raw, &params); err != nil {
+		return nil, invalidParams(err), nil
+	}
+	if _, err := client.handler.controller.LoadPage(params.PageID); err != nil {
+		return nil, pageReadError(err), nil
+	}
+	events, unsubscribe, err := client.handler.events.Subscribe(params.PageID)
+	if err != nil {
+		return nil, invalidParams(err), nil
+	}
+	page, err := client.handler.controller.LoadPage(params.PageID)
+	if err != nil {
+		unsubscribe()
+		return nil, pageReadError(err), nil
+	}
+	history := client.handler.controller.History(params.PageID)
+	client.stopSubscription()
+	eventCtx, eventCancel := context.WithCancel(client.ctx)
+	client.events = events
+	client.unsubscribe = unsubscribe
+	client.eventCancel = eventCancel
+	result := map[string]any{
+		"page":          page,
+		"activity":      history.Activity,
+		"undoAvailable": history.UndoAvailable,
+		"mcpEnabled":    client.mcpEnabled(),
+	}
+	return result, nil, func() { go client.forwardEvents(eventCtx, events) }
+}
+
+func (client *rpcConnection) dispatchPageUnsubscribe(raw json.RawMessage) (any, *rpcError, func()) {
+	if err := decodeParams(raw, &struct{}{}); err != nil {
+		return nil, invalidParams(err), nil
+	}
+	client.stopSubscription()
+	return map[string]any{"unsubscribed": true}, nil, nil
+}
+
+func (client *rpcConnection) dispatchPageSave(raw json.RawMessage) (any, *rpcError, func()) {
+	var params struct {
+		Page documents.Page `json:"page"`
+	}
+	if err := decodeParams(raw, &params); err != nil {
+		return nil, invalidParams(err), nil
+	}
+	page, err := client.handler.controller.SavePageFrom(params.Page.ID, params.Page, "ui")
+	if errors.Is(err, documents.ErrRevisionConflict) {
+		current, loadErr := client.handler.controller.LoadPage(params.Page.ID)
+		if loadErr != nil {
+			return nil, pageReadError(loadErr), nil
+		}
+		history := client.handler.controller.History(params.Page.ID)
+		return nil, &rpcError{
+			Code:    -32009,
+			Message: "Страница уже изменена. Загружена актуальная версия; повторите действие.",
+			Data: map[string]any{
+				"currentRevision": current.Revision,
+				"page":            current,
+				"activity":        history.Activity,
+				"undoAvailable":   history.UndoAvailable,
+			},
+		}, nil
+	}
+	indexStale := errors.Is(err, documents.ErrIndexSyncAfterSave)
+	if err != nil && !indexStale {
+		return nil, savePageError(err), nil
+	}
+	history := client.handler.controller.History(page.ID)
+	return map[string]any{"page": page, "indexStale": indexStale, "undoAvailable": history.UndoAvailable}, nil, nil
+}
+
+func (client *rpcConnection) dispatchPageUndo(raw json.RawMessage) (any, *rpcError, func()) {
+	var params struct {
+		PageID           string `json:"pageId"`
+		ExpectedRevision uint64 `json:"expectedRevision"`
+	}
+	if err := decodeParams(raw, &params); err != nil {
+		return nil, invalidParams(err), nil
+	}
+	if _, err := client.handler.controller.LoadPage(params.PageID); err != nil {
+		return nil, pageReadError(err), nil
+	}
+	page, history, err := client.handler.controller.UndoPage(params.PageID, params.ExpectedRevision)
+	if errors.Is(err, documents.ErrRevisionConflict) {
+		current, loadErr := client.handler.controller.LoadPage(params.PageID)
+		if loadErr != nil {
+			return nil, pageReadError(loadErr), nil
+		}
+		currentHistory := client.handler.controller.History(params.PageID)
+		return nil, &rpcError{
+			Code:    -32009,
+			Message: "Страница уже изменилась. Загружена актуальная версия; Undo не выполнен.",
+			Data: map[string]any{
+				"currentRevision": current.Revision,
+				"page":            current,
+				"activity":        currentHistory.Activity,
+				"undoAvailable":   currentHistory.UndoAvailable,
+			},
+		}, nil
+	}
+	if errors.Is(err, sketch.ErrUndoUnavailable) {
+		return nil, &rpcError{Code: -32010, Message: "Для этой страницы нет доступного Undo."}, nil
+	}
+	indexStale := errors.Is(err, documents.ErrIndexSyncAfterSave)
+	if err != nil && !indexStale {
+		return nil, savePageError(err), nil
+	}
+	return map[string]any{"page": page, "indexStale": indexStale, "activity": history.Activity, "undoAvailable": history.UndoAvailable}, nil, nil
+}
+
+func (client *rpcConnection) dispatchMCPStatus(raw json.RawMessage) (any, *rpcError, func()) {
+	if err := decodeParams(raw, &struct{}{}); err != nil {
+		return nil, invalidParams(err), nil
+	}
+	return map[string]any{"enabled": client.mcpEnabled()}, nil, nil
+}
+
+func (client *rpcConnection) dispatchMCPEnable(raw json.RawMessage) (any, *rpcError, func()) {
+	if err := decodeParams(raw, &struct{}{}); err != nil {
+		return nil, invalidParams(err), nil
+	}
+	if client.handler.mcp == nil {
+		return nil, &rpcError{Code: -32000, Message: "Управление MCP недоступно."}, nil
+	}
+	if err := client.handler.mcp.Enable(); err != nil {
+		return nil, &rpcError{Code: -32000, Message: fmt.Sprintf("Не удалось включить MCP: %v", err)}, nil
+	}
+	return map[string]any{"enabled": client.mcpEnabled()}, nil, nil
+}
+
+func (client *rpcConnection) dispatchMCPDisable(raw json.RawMessage) (any, *rpcError, func()) {
+	if err := decodeParams(raw, &struct{}{}); err != nil {
+		return nil, invalidParams(err), nil
+	}
+	if client.handler.mcp != nil {
+		client.handler.mcp.Disable()
+	}
+	return map[string]any{"enabled": client.mcpEnabled()}, nil, nil
 }
 
 func decodeParams(raw json.RawMessage, destination any) error {

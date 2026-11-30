@@ -79,10 +79,10 @@ func install(configRoot, unitPath, launcherPath string) error {
 	if err := writeManaged(launcherPath, launcher); err != nil {
 		return err
 	}
-	if err := systemctl("daemon-reload"); err != nil {
+	if err := reloadSystemd(); err != nil {
 		return err
 	}
-	if err := systemctl("enable", "--now", "sketchbox.service"); err != nil {
+	if err := enableSketchboxService(); err != nil {
 		return err
 	}
 	fmt.Printf("Sketchbox installed. Open it from the application menu at http://127.0.0.1:%s\n", port)
@@ -91,7 +91,7 @@ func install(configRoot, unitPath, launcherPath string) error {
 
 func uninstall(unitPath, launcherPath string) error {
 	var result error
-	if err := systemctl("disable", "--now", "sketchbox.service"); err != nil {
+	if err := disableSketchboxService(); err != nil {
 		result = errors.Join(result, fmt.Errorf("stop/disable service: %w", err))
 	}
 	for _, path := range []string{unitPath, launcherPath} {
@@ -99,7 +99,7 @@ func uninstall(unitPath, launcherPath string) error {
 			result = errors.Join(result, err)
 		}
 	}
-	if err := systemctl("daemon-reload"); err != nil {
+	if err := reloadSystemd(); err != nil {
 		result = errors.Join(result, err)
 	}
 	return result
@@ -141,11 +141,22 @@ func removeManaged(path string) error {
 	return nil
 }
 
-func systemctl(args ...string) error {
-	command := exec.Command("systemctl", append([]string{"--user"}, args...)...)
+func reloadSystemd() error {
+	return runSystemctl(exec.Command("systemctl", "--user", "daemon-reload"), "daemon-reload")
+}
+
+func enableSketchboxService() error {
+	return runSystemctl(exec.Command("systemctl", "--user", "enable", "--now", "sketchbox.service"), "enable --now sketchbox.service")
+}
+
+func disableSketchboxService() error {
+	return runSystemctl(exec.Command("systemctl", "--user", "disable", "--now", "sketchbox.service"), "disable --now sketchbox.service")
+}
+
+func runSystemctl(command *exec.Cmd, operation string) error {
 	command.Stdout, command.Stderr = os.Stdout, os.Stderr
 	if err := command.Run(); err != nil {
-		return fmt.Errorf("systemctl --user %s: %w", strings.Join(args, " "), err)
+		return fmt.Errorf("systemctl --user %s: %w", operation, err)
 	}
 	return nil
 }

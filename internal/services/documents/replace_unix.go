@@ -8,6 +8,7 @@
 package documents
 
 import (
+	"errors"
 	"fmt"
 	"os"
 )
@@ -19,12 +20,16 @@ func replaceFile(source, destination string) error {
 	return nil
 }
 
-func syncDirectory(directory string) error {
+func syncDirectory(directory string) (result error) {
 	file, err := os.Open(directory)
 	if err != nil {
 		return fmt.Errorf("open directory: %w", err)
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("close directory: %w", err))
+		}
+	}()
 	if err := file.Sync(); err != nil {
 		return fmt.Errorf("sync directory entry: %w", err)
 	}

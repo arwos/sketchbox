@@ -9,6 +9,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 
@@ -21,16 +22,17 @@ const usage = "usage: sketchbox export --output <path> <page-id>"
 func Run(args []string) (result error) {
 	flags := flag.NewFlagSet("export", flag.ContinueOnError)
 	flags.SetOutput(os.Stderr)
+	var usageErr error
 	flags.Usage = func() {
-		fmt.Fprintln(flags.Output(), usage)
-		fmt.Fprintln(flags.Output(), "  -o, -output, --output <path>  destination JSON file")
+		usageErr = errors.Join(usageErr, writeUsageLine(flags.Output(), usage))
+		usageErr = errors.Join(usageErr, writeUsageLine(flags.Output(), "  -o, -output, --output <path>  destination JSON file"))
 	}
 	var outputPath string
 	flags.StringVar(&outputPath, "output", "", "destination JSON file")
 	flags.StringVar(&outputPath, "o", "", "same as -output")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			return nil
+			return usageErr
 		}
 		return err
 	}
@@ -53,6 +55,13 @@ func Run(args []string) (result error) {
 	defer func() { result = errors.Join(result, store.Close()) }()
 	if err := store.ExportJSON(pageID, outputPath); err != nil {
 		return err
+	}
+	return nil
+}
+
+func writeUsageLine(writer io.Writer, line string) error {
+	if _, err := fmt.Fprintln(writer, line); err != nil {
+		return fmt.Errorf("write export usage: %w", err)
 	}
 	return nil
 }

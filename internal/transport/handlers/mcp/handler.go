@@ -197,7 +197,7 @@ func registerTools(server *mcpserver.Server, controller *sketch.Controller) erro
 		func(ctx context.Context, input *mutatePageInput) (*mutatePageOutput, error) {
 			mutations, err := convertMutations(input.Operations)
 			if err != nil {
-				return &mutatePageOutput{Success: false, Error: err.Error()}, nil
+				return mutationFailure(err)
 			}
 			page, err := controller.MutatePageFrom(ctx, input.PageID, input.ExpectedRevision, mutations, "mcp")
 			indexStale := errors.Is(err, documents.ErrIndexSyncAfterSave)
@@ -210,7 +210,7 @@ func registerTools(server *mcpserver.Server, controller *sketch.Controller) erro
 					return &mutatePageOutput{Success: false, Conflict: true, CurrentRevision: current.Revision, Error: "expectedRevision is stale; read the page and retry with its current revision"}, nil
 				}
 				if errors.Is(err, sketch.ErrInvalidMutation) || errors.Is(err, sketch.ErrInvalidPage) || errors.Is(err, os.ErrNotExist) {
-					return &mutatePageOutput{Success: false, Error: err.Error()}, nil
+					return mutationFailure(err)
 				}
 				return nil, err
 			}
@@ -263,11 +263,7 @@ func convertMutations(input []mutationOperationInput) ([]sketch.PageMutation, er
 			mutation.Index = &value
 		}
 		if operation.Layout != nil {
-			layout, err := convertLayout(*operation.Layout)
-			if err != nil {
-				return nil, fmt.Errorf("operations[%d].layout: %w", index, err)
-			}
-			mutation.Layout = layout
+			mutation.Layout = convertLayout(*operation.Layout)
 		}
 		mutations = append(mutations, mutation)
 	}
@@ -312,7 +308,7 @@ func convertProperties(input []propertyInput) (map[string]json.RawMessage, error
 	return props, nil
 }
 
-func convertLayout(input layoutInput) (*documents.Layout, error) {
+func convertLayout(input layoutInput) *documents.Layout {
 	layout := &documents.Layout{
 		Direction:      documents.FlowDirection(input.Direction),
 		AlignItems:     documents.Alignment(input.AlignItems),
@@ -329,7 +325,11 @@ func convertLayout(input layoutInput) (*documents.Layout, error) {
 			Left:   convertRequiredDimension(input.Padding.Left),
 		}
 	}
-	return layout, nil
+	return layout
+}
+
+func mutationFailure(err error) (*mutatePageOutput, error) {
+	return &mutatePageOutput{Success: false, Error: err.Error()}, nil
 }
 
 func convertDimension(input *dimensionInput) *documents.Dimension {

@@ -62,7 +62,7 @@ func OpenDefaultStore() (*Store, error) {
 // isolated Sketchbox workspaces.
 func NewStore(dataDirectory string) (*Store, error) {
 	if dataDirectory == "" {
-		return nil, errors.New("Sketchbox data directory is required")
+		return nil, errors.New("data directory for Sketchbox is required")
 	}
 	absoluteDirectory, err := filepath.Abs(dataDirectory)
 	if err != nil {
@@ -341,12 +341,16 @@ func readPage(path string) (Page, error) {
 	return page, err
 }
 
-func readPageWithMigration(path string) (Page, bool, error) {
+func readPageWithMigration(path string) (page Page, migrated bool, result error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return Page{}, false, err
 	}
-	defer file.Close()
+	defer func() {
+		if err := file.Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("close page JSON: %w", err))
+		}
+	}()
 
 	data, err := io.ReadAll(io.LimitReader(file, maximumPageDocumentBytes+1))
 	if err != nil {
@@ -359,7 +363,7 @@ func readPageWithMigration(path string) (Page, bool, error) {
 	if err := require(context.Background(), v, "document-size", len(data), "page JSON"); err != nil {
 		return Page{}, false, err
 	}
-	page, err := UnmarshalPage(data)
+	page, err = UnmarshalPage(data)
 	if err != nil {
 		return Page{}, false, fmt.Errorf("decode page JSON: %w", err)
 	}
@@ -422,14 +426,18 @@ func validateDocumentSize(_ context.Context, value any, _ ...any) error {
 	return nil
 }
 
-func writeAtomic(path string, data []byte) error {
+func writeAtomic(path string, data []byte) (result error) {
 	directory := filepath.Dir(path)
 	temporary, err := os.CreateTemp(directory, ".page-*.tmp")
 	if err != nil {
 		return fmt.Errorf("create temporary page file: %w", err)
 	}
 	temporaryPath := temporary.Name()
-	defer os.Remove(temporaryPath)
+	defer func() {
+		if err := os.Remove(temporaryPath); err != nil && !errors.Is(err, os.ErrNotExist) {
+			result = errors.Join(result, fmt.Errorf("remove temporary page file: %w", err))
+		}
+	}()
 
 	if _, err := temporary.Write(data); err != nil {
 		_ = temporary.Close()

@@ -263,12 +263,16 @@ func removeIndexFiles(path string) error {
 	return removeIndexSidecars(path)
 }
 
-func checkIndexIntegrity(database *sql.DB) error {
+func checkIndexIntegrity(database *sql.DB) (result error) {
 	rows, err := database.Query(`PRAGMA quick_check`)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("close SQLite integrity check rows: %w", err))
+		}
+	}()
 
 	checked := false
 	for rows.Next() {
@@ -310,18 +314,37 @@ func readIndexSchemaVersion(database *sql.DB) (int, error) {
 }
 
 func hasExpectedIndexSchema(database *sql.DB) (bool, error) {
-	rows, err := database.Query(`PRAGMA table_info(pages)`)
+	columns, err := readIndexTableColumns(database, `PRAGMA table_info(pages)`)
 	if err != nil {
 		return false, err
 	}
-	defer rows.Close()
-	columns := make(map[string]bool, 4)
+	if !hasIndexColumns(columns, "id", "project_id", "name", "name_key", "updated_at") {
+		return false, nil
+	}
+	projectColumns, err := readIndexTableColumns(database, `PRAGMA table_info(projects)`)
+	if err != nil {
+		return false, err
+	}
+	return hasIndexColumns(projectColumns, "id", "name", "name_key"), nil
+}
+
+func readIndexTableColumns(database *sql.DB, query string) (columns map[string]bool, result error) {
+	rows, err := database.Query(query)
+	if err != nil {
+		return nil, err
+	}
+	defer func() {
+		if err := rows.Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("close SQLite schema rows: %w", err))
+		}
+	}()
+	columns = make(map[string]bool, 5)
 	for rows.Next() {
 		var cid, notNull, primaryKey int
 		var name, dataType string
 		var defaultValue sql.NullString
 		if err := rows.Scan(&cid, &name, &dataType, &notNull, &defaultValue, &primaryKey); err != nil {
-			return false, err
+			return nil, err
 		}
 		columns[name] = strings.EqualFold(dataType, "TEXT")
 		if name == "id" {
@@ -329,44 +352,18 @@ func hasExpectedIndexSchema(database *sql.DB) (bool, error) {
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return false, err
+		return nil, err
 	}
-	for _, name := range []string{"id", "project_id", "name", "name_key", "updated_at"} {
+	return columns, nil
+}
+
+func hasIndexColumns(columns map[string]bool, names ...string) bool {
+	for _, name := range names {
 		if !columns[name] {
-			return false, nil
+			return false
 		}
 	}
-	projectRows, err := database.Query(`PRAGMA table_info(projects)`)
-	if err != nil {
-		return false, err
-	}
-	projectColumns := make(map[string]bool, 3)
-	for projectRows.Next() {
-		var cid, notNull, primaryKey int
-		var name, dataType string
-		var defaultValue sql.NullString
-		if err := projectRows.Scan(&cid, &name, &dataType, &notNull, &defaultValue, &primaryKey); err != nil {
-			_ = projectRows.Close()
-			return false, err
-		}
-		projectColumns[name] = strings.EqualFold(dataType, "TEXT")
-		if name == "id" {
-			projectColumns[name] = projectColumns[name] && primaryKey == 1
-		}
-	}
-	if err := projectRows.Err(); err != nil {
-		_ = projectRows.Close()
-		return false, err
-	}
-	if err := projectRows.Close(); err != nil {
-		return false, err
-	}
-	for _, name := range []string{"id", "name", "name_key"} {
-		if !projectColumns[name] {
-			return false, nil
-		}
-	}
-	return true, nil
+	return true
 }
 
 func initializeIndexSchema(database *sql.DB) error {
@@ -431,12 +428,16 @@ func initializeIndexSchema(database *sql.DB) error {
 	return nil
 }
 
-func rebuildPageIndex(database *sql.DB, pages []Page) error {
+func rebuildPageIndex(database *sql.DB, pages []Page) (result error) {
 	transaction, err := database.Begin()
 	if err != nil {
 		return err
 	}
-	defer transaction.Rollback()
+	defer func() {
+		if err := transaction.Rollback(); err != nil && !errors.Is(err, sql.ErrTxDone) {
+			result = errors.Join(result, fmt.Errorf("rollback SQLite page index rebuild: %w", err))
+		}
+	}()
 	if _, err := transaction.Exec(`DELETE FROM pages`); err != nil {
 		return err
 	}
@@ -458,12 +459,16 @@ func rebuildPageIndex(database *sql.DB, pages []Page) error {
 	return transaction.Commit()
 }
 
-func indexMatchesPages(database *sql.DB, pages []Page) (bool, error) {
+func indexMatchesPages(database *sql.DB, pages []Page) (matches bool, result error) {
 	rows, err := database.Query(`SELECT id, project_id, name, name_key, updated_at FROM pages ORDER BY id`)
 	if err != nil {
 		return false, err
 	}
-	defer rows.Close()
+	defer func() {
+		if err := rows.Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("close SQLite page index rows: %w", err))
+		}
+	}()
 	index := 0
 	for rows.Next() {
 		if index >= len(pages) {
@@ -485,13 +490,17 @@ func indexMatchesPages(database *sql.DB, pages []Page) (bool, error) {
 	return index == len(pages), nil
 }
 
-func queryPageSummaries(ctx context.Context, database *sql.DB, query string, args ...any) ([]PageSummary, error) {
+func queryPageSummaries(ctx context.Context, database *sql.DB, query string, args ...any) (pages []PageSummary, result error) {
 	rows, err := database.QueryContext(ctx, query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("query SQLite page index: %w", err)
 	}
-	defer rows.Close()
-	pages := make([]PageSummary, 0)
+	defer func() {
+		if err := rows.Close(); err != nil {
+			result = errors.Join(result, fmt.Errorf("close SQLite page index rows: %w", err))
+		}
+	}()
+	pages = make([]PageSummary, 0)
 	for rows.Next() {
 		var page PageSummary
 		var updatedAt string
