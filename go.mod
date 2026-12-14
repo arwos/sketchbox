@@ -3,7 +3,7 @@ module github.com/arwos/sketchbox
 go 1.26.11
 
 require (
-	github.com/coder/websocket v1.8.15
+	github.com/coder/websocket v1.8.16
 	github.com/mattn/go-sqlite3 v1.14.53
 	go.osspkg.com/mcp v0.2.0
 	go.osspkg.com/unic v1.0.2
