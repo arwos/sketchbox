@@ -10,5 +10,5 @@ go.osspkg.com/unic v1.0.2 h1:SZPNtglJHTZEjgq4tCFFZWPG4zz7NAbcCZOt4rzIHI8=
 go.osspkg.com/unic v1.0.2/go.mod h1:Erx2ezJPM/jcXQyxkcTexkcgB0rO4vtw4YORb8OpgBA=
 go.osspkg.com/validate v0.2.1 h1:GEVpUHQHqrIR6mQlqir2Pvcjc5I0aPtRUYauiU2Bg14=
 go.osspkg.com/validate v0.2.1/go.mod h1:lBPFnYocucHJYxOD+Gv2RoQXnQQJoP200sKespl6ZoY=
-golang.org/x/sys v0.50.0 h1:dkKZEFTEKaLr1sjhs0WiKqoi8Jj5nHbS3Njmx1UoMJs=
-golang.org/x/sys v0.50.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
+golang.org/x/sys v0.51.0 h1:GiQbI5SIsPK6ijvHbEJTccHfVpu1NeUOzk2I0ojkU/s=
+golang.org/x/sys v0.51.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
